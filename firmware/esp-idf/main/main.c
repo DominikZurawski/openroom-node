@@ -8,7 +8,9 @@
 #include "sensor_labs.h"
 #include "sdkconfig.h"
 
-#if CONFIG_OPENROOM_LOCAL_CONTROLLER
+#if CONFIG_OPENROOM_BLE_DISCOVERY
+#include "ble_discovery.h"
+#elif CONFIG_OPENROOM_LOCAL_CONTROLLER
 #include "local_controller.h"
 #endif
 
@@ -40,7 +42,7 @@ static const char *reset_reason_name(esp_reset_reason_t reason)
     }
 }
 
-#if !CONFIG_OPENROOM_LOCAL_CONTROLLER
+#if !CONFIG_OPENROOM_LOCAL_CONTROLLER && !CONFIG_OPENROOM_BLE_DISCOVERY
 static void report_error(const char *lab, esp_err_t result)
 {
     if (result != ESP_OK) {
@@ -62,7 +64,9 @@ void app_main(void)
     const esp_reset_reason_t reason = esp_reset_reason();
     ESP_LOGI(TAG, "OpenRoom Node started (ESP-IDF %s)", esp_get_idf_version());
     ESP_LOGI(TAG, "Reset reason: %s (%d)", reset_reason_name(reason), (int)reason);
-#if CONFIG_OPENROOM_LOCAL_CONTROLLER
+#if CONFIG_OPENROOM_BLE_DISCOVERY
+    ESP_ERROR_CHECK(ble_discovery_start());
+#elif CONFIG_OPENROOM_LOCAL_CONTROLLER
     local_controller_start();
 #else
     if (xTaskCreate(gpio_task, "gpio_lab", 3072, NULL, 5, NULL) != pdPASS) {

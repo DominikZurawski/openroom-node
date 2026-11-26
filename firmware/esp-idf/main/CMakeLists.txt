@@ -1,6 +1,11 @@
+set(ble_sources)
+if(CONFIG_OPENROOM_BLE_DISCOVERY)
+    set(ble_sources "ble_discovery.c")
+endif()
+
 idf_component_register(
-    SRCS "main.c" "gpio_lab.c" "debug_lab.c" "lps25hb.c" "ds18b20.c" "light_adc.c"
-    PRIV_REQUIRES esp_system log esp_driver_gpio esp_driver_i2c esp_timer esp_adc
+    SRCS "main.c" "gpio_lab.c" "debug_lab.c" "lps25hb.c" "ds18b20.c" "light_adc.c" ${ble_sources}
+    PRIV_REQUIRES esp_system log esp_driver_gpio esp_driver_i2c esp_timer esp_adc bt nvs_flash
 )
 
 if(CONFIG_OPENROOM_LOCAL_CONTROLLER)

@@ -11,6 +11,7 @@
 !.env.example
 sdkconfig
 sdkconfig.old
+sdkconfig.ble.local*
 
 AGENTS.md
 ROADMAP.md

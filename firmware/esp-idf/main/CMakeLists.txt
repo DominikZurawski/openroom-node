@@ -1,4 +1,4 @@
 idf_component_register(
-    SRCS "main.c"
-    PRIV_REQUIRES esp_system log
+    SRCS "main.c" "gpio_lab.c"
+    PRIV_REQUIRES esp_system log esp_driver_gpio esp_timer
 )

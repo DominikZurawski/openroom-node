@@ -1,5 +1,9 @@
+#include "esp_err.h"
 #include "esp_log.h"
+#include "gpio_lab.h"
 #include "esp_system.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
 
 static const char *const TAG = "openroom";
 
@@ -29,9 +33,26 @@ static const char *reset_reason_name(esp_reset_reason_t reason)
     }
 }
 
+static void report_error(const char *lab, esp_err_t result)
+{
+    if (result != ESP_OK) {
+        ESP_LOGW(TAG, "%s: %s", lab, esp_err_to_name(result));
+    }
+}
+
+static void gpio_task(void *argument)
+{
+    (void)argument;
+    report_error("GPIO", gpio_lab_run());
+    vTaskDelete(NULL);
+}
+
 void app_main(void)
 {
     const esp_reset_reason_t reason = esp_reset_reason();
     ESP_LOGI(TAG, "OpenRoom Node started (ESP-IDF %s)", esp_get_idf_version());
     ESP_LOGI(TAG, "Reset reason: %s (%d)", reset_reason_name(reason), (int)reason);
+    if (xTaskCreate(gpio_task, "gpio_lab", 3072, NULL, 5, NULL) != pdPASS) {
+        ESP_LOGE(TAG, "Could not start GPIO task");
+    }
 }

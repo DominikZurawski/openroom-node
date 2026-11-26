@@ -60,8 +60,10 @@ void app_main(void)
 
     const esp_err_t pressure = pressure_lab_init();
     const esp_err_t temperature = temperature_lab_init();
+    const esp_err_t light = light_lab_init();
     report_error("I2C init", pressure);
     report_error("1-Wire init", temperature);
+    report_error("ADC init", light);
 
     for (unsigned sample = 0;; ++sample) {
         debug_lab_step(sample);
@@ -70,6 +72,9 @@ void app_main(void)
         }
         if (temperature == ESP_OK) {
             report_error("DS18B20", temperature_lab_sample());
+        }
+        if (light == ESP_OK) {
+            report_error("ADC", light_lab_sample());
         }
         vTaskDelay(pdMS_TO_TICKS(1000));
     }

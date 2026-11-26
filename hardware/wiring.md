@@ -28,7 +28,7 @@ Tabelę połączeń uzupełnimy po identyfikacji części i sprawdzeniu dokument
 | Przycisk | Wejście cyfrowe, wspólna masa | GPIO11 (J1.11) | Ustalić polaryzację i sposób podciągania. |
 | DS18B20 | DQ, VDD, GND | DQ GPIO18 (J3.10), VDD 3V3 | Dla TO-92 zastosować 4,7 kΩ między DQ i 3V3. |
 | LPS25HB | SDA, SCL, zasilanie, GND | SDA GPIO22 (J3.6), SCL GPIO23 (J3.5), VIN 3V3 | Dla Pololu 2867 adres domyślny to 0x5D (7 bitów). |
-| Fotorezystor | Dzielnik napięcia, wejście ADC, GND | GPIO2 / ADC1_CH2 (J1.12) | Dobrać rezystor i sprawdzić napięcie w całym spodziewanym zakresie. |
+| Fotorezystor | Dzielnik napięcia, wejście ADC, GND | GPIO2 / ADC1_CH2 (J1.12) | Użyć dzielnika opisanego poniżej i sprawdzić rzeczywiste napięcie wejścia. |
 
 Przy wyborze GPIO uwzględnimy schemat konkretnej rewizji, wyprowadzenia używane przez flash, USB/JTAG i piny startowe. Napięcia sprawdzimy przed podłączeniem. Ta tabela jest propozycją topologii.
 
@@ -40,3 +40,8 @@ Przydział GPIO oparto na tabeli złączy DevKitC-1 v1.2. Wspólną masę można
 - **LPS25HB na Pololu 2867.** Podłącz VIN do 3V3, GND do wspólnej masy, SDA do GPIO22 i SCL do GPIO23. Pozostaw VDD, CS, SDO/SA0 i INT1 niepodłączone. Moduł domyślnie wybiera I²C i podciąga SDA oraz SCL do VIN, dlatego w tym połączeniu VIN ma wynosić 3,3 V. [Dokumentacja modułu Pololu](https://www.pololu.com/product/2867#using)
 
 Pomiar napięcia między 3V3 a GND przeniesiono za zgodą użytkownika do etapu 1, przed podłączeniem elementów. Wartość 3,3 V jest wartością nominalną z dokumentacji.
+
+### GPIO i wejście ADC
+
+- LED podłącz anodą przez rezystor szeregowy 470 Ω do GPIO10, a katodą do GND. Przycisk połącz między GPIO11 i GND. Wewnętrzne podciąganie utrzymuje stan wysoki przy otwartym styku.
+- Fotorezystor podłącz w górnym ramieniu dzielnika razem z szeregowym rezystorem 4,7 kΩ. Układ od zasilania ma kolejność `3V3 → 4,7 kΩ → fotorezystor → węzeł GPIO2 → 10 kΩ → GND`. Przy nominalnych wartościach i nawet bliskiej zeru rezystancji fotorezystora napięcie węzła wynosi najwyżej około 2,24 V. ESP32-C6 ADC przy tłumieniu 12 dB ma zakres pomiarowy do 2,5 V. Zmierz napięcie dzielnika względem GND przed połączeniem węzła z wejściem ADC. [Charakterystyka ESP32-C6](https://www.espressif.com/sites/default/files/documentation/esp32-c6_datasheet_en.pdf)

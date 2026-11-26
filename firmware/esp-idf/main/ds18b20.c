@@ -78,12 +78,12 @@ static esp_err_t wait_for_conversion(int64_t start)
     return ESP_ERR_TIMEOUT;
 }
 
-static esp_err_t read_temperature(void)
+static esp_err_t read_temperature(double *temperature_c, int64_t *conversion_time_ms)
 {
     ESP_RETURN_ON_ERROR(send_sensor_command(CONVERT_T), TAG, "start conversion");
     const int64_t start = esp_timer_get_time();
     ESP_RETURN_ON_ERROR(wait_for_conversion(start), TAG, "wait for conversion");
-    const int64_t conversion_ms = (esp_timer_get_time() - start) / 1000;
+    *conversion_time_ms = (esp_timer_get_time() - start) / 1000;
 
     uint8_t scratchpad[9];
     ESP_RETURN_ON_ERROR(send_sensor_command(READ_SCRATCHPAD), TAG, "request scratchpad");
@@ -97,20 +97,31 @@ static esp_err_t read_temperature(void)
     }
 
     const int16_t raw = (int16_t)((uint16_t)scratchpad[1] << 8 | scratchpad[0]);
-    ESP_LOGI(TAG, "Temperature %.2f C, ready after %" PRId64 " ms",
-             raw / 16.0, conversion_ms);
+    *temperature_c = raw / 16.0;
     return ESP_OK;
 }
 
-esp_err_t temperature_lab_sample(void)
+esp_err_t ds18b20_read_celsius(double *temperature_c, int64_t *conversion_time_ms)
 {
     if (!discovered) {
         ESP_RETURN_ON_ERROR(discover_sensor(), TAG, "find DS18B20");
     }
 
-    const esp_err_t result = read_temperature();
+    const esp_err_t result = read_temperature(temperature_c, conversion_time_ms);
     if (result != ESP_OK) {
         discovered = false;
+    }
+    return result;
+}
+
+esp_err_t temperature_lab_sample(void)
+{
+    double temperature;
+    int64_t conversion_ms;
+    const esp_err_t result = ds18b20_read_celsius(&temperature, &conversion_ms);
+    if (result == ESP_OK) {
+        ESP_LOGI(TAG, "Temperature %.2f C, ready after %" PRId64 " ms",
+                 temperature, conversion_ms);
     }
     return result;
 }

@@ -1,0 +1,7 @@
+menu "OpenRoom Node"
+
+config OPENROOM_LOCAL_CONTROLLER
+    bool "Start local controller instead of stage 1 labs"
+    default n
+
+endmenu

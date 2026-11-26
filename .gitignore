@@ -1,0 +1,15 @@
+# Lokalne wyniki kompilacji i logi
+/build/
+**/build/
+**/build-*/
+*.log
+
+# Lokalne konfiguracje i sekrety
+.env
+.env.*
+!.env.example
+sdkconfig
+sdkconfig.old
+
+AGENTS.md
+ROADMAP.md

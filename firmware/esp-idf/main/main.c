@@ -1,3 +1,4 @@
+#include "debug_lab.h"
 #include "esp_err.h"
 #include "esp_log.h"
 #include "gpio_lab.h"
@@ -54,5 +55,10 @@ void app_main(void)
     ESP_LOGI(TAG, "Reset reason: %s (%d)", reset_reason_name(reason), (int)reason);
     if (xTaskCreate(gpio_task, "gpio_lab", 3072, NULL, 5, NULL) != pdPASS) {
         ESP_LOGE(TAG, "Could not start GPIO task");
+    }
+
+    for (unsigned sample = 0;; ++sample) {
+        debug_lab_step(sample);
+        vTaskDelay(pdMS_TO_TICKS(1000));
     }
 }

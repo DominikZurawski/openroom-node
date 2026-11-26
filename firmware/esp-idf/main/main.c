@@ -59,12 +59,17 @@ void app_main(void)
     }
 
     const esp_err_t pressure = pressure_lab_init();
+    const esp_err_t temperature = temperature_lab_init();
     report_error("I2C init", pressure);
+    report_error("1-Wire init", temperature);
 
     for (unsigned sample = 0;; ++sample) {
         debug_lab_step(sample);
         if (pressure == ESP_OK) {
             report_error("LPS25HB", pressure_lab_sample());
+        }
+        if (temperature == ESP_OK) {
+            report_error("DS18B20", temperature_lab_sample());
         }
         vTaskDelay(pdMS_TO_TICKS(1000));
     }

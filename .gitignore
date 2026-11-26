@@ -3,6 +3,7 @@
 **/build/
 **/build-*/
 *.log
+/firmware/esp-idf/managed_components/
 
 # Lokalne konfiguracje i sekrety
 .env

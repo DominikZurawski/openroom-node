@@ -5,6 +5,7 @@
 #include "esp_system.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "sensor_labs.h"
 
 static const char *const TAG = "openroom";
 
@@ -57,8 +58,14 @@ void app_main(void)
         ESP_LOGE(TAG, "Could not start GPIO task");
     }
 
+    const esp_err_t pressure = pressure_lab_init();
+    report_error("I2C init", pressure);
+
     for (unsigned sample = 0;; ++sample) {
         debug_lab_step(sample);
+        if (pressure == ESP_OK) {
+            report_error("LPS25HB", pressure_lab_sample());
+        }
         vTaskDelay(pdMS_TO_TICKS(1000));
     }
 }

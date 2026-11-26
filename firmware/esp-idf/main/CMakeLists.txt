@@ -5,6 +5,6 @@ idf_component_register(
 
 if(CONFIG_OPENROOM_LOCAL_CONTROLLER)
     set(controller_dir "${CMAKE_CURRENT_LIST_DIR}/../../../shared/controller")
-    target_sources(${COMPONENT_LIB} PRIVATE "local_controller.c" "${controller_dir}/controller.c")
+    target_sources(${COMPONENT_LIB} PRIVATE "local_controller.c" "rtos_experiments.c" "${controller_dir}/controller.c")
     target_include_directories(${COMPONENT_LIB} PRIVATE "${controller_dir}")
 endif()

@@ -11,6 +11,8 @@
 #include "freertos/queue.h"
 #include "freertos/task.h"
 #include "sensor_labs.h"
+#include "rtos_experiments.h"
+#include "sdkconfig.h"
 
 enum {
     WAKE_EVENT = 1,
@@ -68,6 +70,7 @@ static void sample_task(void *unused)
     const esp_err_t init = temperature_lab_init();
     uint64_t previous_start = 0;
     unsigned sample_number = 0;
+    bool overflow_injected = false;
     for (;;) {
         const uint64_t start = now_us();
         int64_t conversion_ms = 0;
@@ -76,6 +79,17 @@ static void sample_task(void *unused)
             ? ds18b20_read_celsius(&temperature_c, &conversion_ms) : init;
         if (result == ESP_OK) {
             publish((event_t){.kind = SAMPLE, .at_us = now_us(), .temperature_c = temperature_c});
+            if (CONFIG_OPENROOM_RTOS_EXPERIMENT == 4 && !overflow_injected) {
+                overflow_injected = true;
+                publish((event_t){.kind = COMMAND, .at_us = now_us(), .command = CONTROLLER_MANUAL_ON});
+                // Queue entries are deliberately held until the independent overflow signal.
+                const event_t queued_command = {.kind = COMMAND, .at_us = now_us(),
+                                                .command = CONTROLLER_MANUAL_ON};
+                for (unsigned i = 0; i < QUEUE_LENGTH; ++i) {
+                    ESP_ERROR_CHECK(xQueueSend(events, &queued_command, 0) == pdPASS ? ESP_OK : ESP_FAIL);
+                }
+                publish(queued_command);
+            }
         } else {
             publish((event_t){.kind = SENSOR_FAULT, .at_us = now_us(), .error = result});
         }
@@ -213,6 +227,10 @@ static void controller_task(void *unused)
 
 void local_controller_start(void)
 {
+    if (rtos_experiment_start(CONFIG_OPENROOM_RTOS_EXPERIMENT)) {
+        return;
+    }
+
     const gpio_config_t led_config = {.pin_bit_mask = 1ULL << LED_PIN, .mode = GPIO_MODE_OUTPUT};
     const gpio_config_t button_config = {
         .pin_bit_mask = 1ULL << BUTTON_PIN,

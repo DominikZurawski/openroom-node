@@ -1,5 +1,7 @@
 # Etap 1 — wyniki prób
 
+Zakres zatwierdzony do `v0.1` obejmuje uruchomienie firmware, debugowanie, GPIO, DS18B20 i LPS25HB. Próbę ADC odłożono do czasu odzyskania dostępu do fotorezystora. Połączenia opisuje [tabela prototypu](../hardware/wiring.md#zatwierdzony-przydział-gpio). Zdjęcie pominięto zgodnie z decyzją użytkownika.
+
 ## Laboratorium 1
 
 - **Kompilacja.** Czysty build dla ESP32-C6 z ESP-IDF v5.5.6 zakończył się powodzeniem. Obraz aplikacji ma 166 320 bajtów. Powstały też ELF i mapa linkera.
@@ -33,6 +35,32 @@ RMT realizuje czasy impulsów i odczyt bitów, a komponent 1-Wire obsługuje te�
 
 ## Próby na płytce
 
+**28.11.2026 — pamięć stosu i rejestr wyniku w `debug_sum`.** W debuggerze VS Code użytkownik odczytał `9` pod adresem `0x4081365c` poleceniem `x/1uw $sp+12` i potwierdził zgodność z lokalną zmienną `sum`. Położenie zmiennej odpowiada instrukcji `sw a0,12(sp)` z deasemblacji tego ELF-a. Po Step Out użytkownik potwierdził `9` w `a0` i powrót do `debug_lab_step`.
+
+**28.11.2026 — granica aplikacji i SDK w Call Stack.** Użytkownik odnalazł pod `app_main` ramki `main_task` i `vPortTaskWrapper`. W zainstalowanym ESP-IDF v5.5.6 `app_startup.c` tworzy zadanie `main_task`, które wywołuje `app_main()`. Port RISC-V uruchamia funkcję tego zadania przez `vPortTaskWrapper` i `pxCode(pvParameters)`.
+
+**28.11.2026 — sekwencja startowa i partycje.** Użytkownik odczytał `00010000` w kolumnie `Offset` partycji `factory` i porównał z `Loaded app from partition at offset 0x10000` w UART. To ten sam offset szesnastkowy, 65 536 bajtów od początku flash. Konfiguracja obrazu umieszcza tablicę partycji pod `0x8000`.
+
+**28.11.2026 — próba timeoutu DS18B20 zaliczona.** Użytkownik potwierdził pojawienie się `ESP_ERR_TIMEOUT` w UART po ustawieniu `debug_force_timeout` w debuggerze VS Code i powrót odczytu temperatury po wyzerowaniu flagi. Limit 800 ms wynika z kodu. Czasu osiągnięcia limitu nie zmierzono w tej próbie.
+
+**28.11.2026 — próba CRC DS18B20 zaliczona.** Pod Windows z ESP-IDF v5.5.6, po ustawieniu `debug_corrupt_scratchpad` w debuggerze VS Code, UART zgłosił `ESP_ERR_INVALID_CRC`. Po wyzerowaniu flagi firmware ponownie wykrył ROM `6402256c476c1528` i odczytał 23,19 °C po 672 ms.
+
+**28.11.2026 — kontrolowany wyjątek z VS Code zaliczony.** Użytkownik ustawił `debug_trigger_exception` przez Debug Console podczas zatrzymania w `debug_lab_step` i wznowił wykonanie. W Call Stack potwierdził `debug_illegal_instruction` jako miejsce wyjątku i `debug_lab_step` jako funkcję wywołującą.
+
+**28.11.2026 — kroki po kodzie C w debuggerze VS Code.** Użytkownik potwierdził zgodność argumentów i wyniku `debug_sum` z przewidywaniem podczas ćwiczenia z breakpointem, Step Into, Step Over i Step Out.
+
+**28.11.2026 — podgląd odczytu I²C w debuggerze VS Code.** Użytkownik odczytał elementy tablicy `bytes` jako `66, 215, 64`. Dają one `0x40D742 / 4096 = 1037,45361328125 hPa`. Po zatrzymaniu na `ESP_LOGI` otworzył monitor UART bez resetu, wykonał krok w debuggerze i potwierdził pojawienie się logu pomiaru.
+
+**28.11.2026 — odczyt LPS25HB przez I²C zaliczony.** Na ESP32-C6 z ESP-IDF v5.5.6 użytkownik odczytał w monitorze UART `WHO_AM_I=0xBD` i trzy pomiary 1037,44, 1037,44 oraz 1037,43 hPa. Pierwsze bajty `18 D7 40` dają `0x40D718 / 4096 = 1037,443359375 hPa`, zgodnie z logiem. Przy starcie sterownik I²C wypisał ostrzeżenie o podciąganiu, po którym nastąpiły poprawne odczyty.
+
+**28.11.2026 — pierwsza próba DS18B20.** W logu UART zgłoszonym przez użytkownika wykrywanie czujnika zakończyło się `ESP_ERR_NOT_FOUND` w `ds18b20_read_celsius`. Brak potwierdzonego odczytu ROM i temperatury. Do sprawdzenia pozostają połączenia oraz napięcia VDD i DQ względem GND przy czujniku.
+
+**28.11.2026 — poprawny odczyt DS18B20.** Użytkownik użył sondy przewodowej z rezystorem 4,7 kΩ. Po przeniesieniu żółtego przewodu na wspólny węzeł DQ i GPIO18 log UART pokazał `Temperature 23.19 C, ready after 665 ms`. Po ponownym uruchomieniu firmware wykrył ROM `6402256c476c1528` i dwukrotnie odczytał 23,25 °C. Gotowość konwersji wykryto po 670 ms i 665 ms. Odczyty przeszły sprawdzenie CRC w aplikacji. Pozostały próby braku sondy, powrotu pomiaru oraz wymuszonego błędu CRC i timeoutu.
+
+**28.11.2026 — pomiar zasilania.** Użytkownik zmierzył multimetrem **3,297 V** między 3V3 a GND. ESP32-C6 był zasilany przez USB z komputera, bez podłączonych elementów. Wynik zgodny z nominalnym 3,3 V.
+
+**28.11.2026 — próba GPIO zaliczona.** Użytkownik wgrał firmware etapu 1 na ESP32-C6 pod Windows. Potwierdził po jednej zmianie stanu LED przy krótkim naciśnięciu i przy naciśnięciu z przytrzymaniem około 2 s. Podczas przytrzymania i po puszczeniu LED zachowała stan. W logu UART krótkiej próby `Raw input: pressed` (669393 ms) poprzedziło `Stable input: pressed, LED: on` (669423 ms). Po puszczeniu `Raw input: released` (669583 ms) poprzedziło `Stable input: released, LED: on` (669613 ms). Oba odstępy wyniosły 30 ms.
+
 1. Zmierz 3V3 względem GND. Przy wyłączonym zasilaniu zmontuj układ według [połączeń](../hardware/wiring.md). Zmierz również napięcie węzła dzielnika przed jego połączeniem z GPIO2. Sprawdź polaryzację LED, kolejność pinów DS18B20 i wspólną masę.
 2. Wgraj wspólny obraz przez UART. W aktywnym środowisku ESP-IDF v5.5.6 uruchom z katalogu aplikacji `idf.py -p /dev/ttyUSB0 flash monitor`. Użyj bieżącej nazwy portu. Jeżeli obecne konto nie ma dostępu do UART, można użyć lokalnego `sudo` z samym esptool w katalogu gotowego buildu:
 
@@ -46,8 +74,8 @@ RMT realizuje czasy impulsów i odczyt bitów, a komponent 1-Wire obsługuje te�
 
 3. GPIO. Naciśnij i przytrzymaj przycisk. Zapisz logi `Raw input` i `Stable input` oraz liczbę rzeczywistych zmian LED. Powtórz krótkim naciśnięciem.
 4. I²C. Oczekiwane ID to 0xBD. Porównaj ciśnienie z wynikiem obliczenia na podstawie trzech bajtów. Próbę braku odpowiedzi wykonaj z odłączonym modułem, przepinając go przy wyłączonym zasilaniu.
-5. 1-Wire. Zapisz ROM, temperaturę i zmierzony przez aplikację czas do wykrycia gotowości. Porównaj z próbą bez czujnika i po jego ponownym podłączeniu. CRC i timeout można wymusić procedurą GDB poniżej.
-6. ADC. Zapisz napięcie i log dla jasnego oraz zasłoniętego fotorezystora. Porównaj `first`, `range`, `avg` i, o ile kalibracja jest dostępna, mV. Zrób zdjęcie zmontowanego prototypu.
+5. 1-Wire. Zapisz ROM, temperaturę i czas wykrycia gotowości. Nie powtarzamy próby z odpięciem sondy po zaobserwowaniu `ESP_ERR_NOT_FOUND` przy błędnym połączeniu i poprawnych odczytów po jego naprawie. W GDB wymuś błąd CRC i timeout, a po wyzerowaniu flag potwierdź powrót pomiaru.
+6. ADC. Próba odłożona do czasu odzyskania dostępu do fotorezystora. Zapisz napięcie i log dla jasnego oraz zasłoniętego fotorezystora. Porównaj `first`, `range`, `avg` i, o ile kalibracja jest dostępna, mV.
 
 Każdy test zapisz z warunkami próby, oczekiwaniem, obserwacją i statusem. Próby sprzętowe z tego wspólnego obrazu pozostają do wykonania.
 

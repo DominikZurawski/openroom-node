@@ -14,7 +14,7 @@ Lista potwierdza zgłoszoną dostępność. Fizyczne oględziny i testy zestawu 
 | Element | Dane do potwierdzenia |
 | --- | --- |
 | ESP32-C6 | Espressif podaje 8 MB dla oficjalnego DevKitC-1-N8 i dokumentuje natywne USB/JTAG oraz osobny mostek USB–UART. Natywne USB wykryto jako Espressif USB JTAG/serial debug unit (303a:1001), port `/dev/ttyACM0`. Drugie złącze USB-C wykryto jako Silicon Labs CP210x (10c4:ea60), port `/dev/ttyUSB0`. Odczyt esptool potwierdził 8 MB flash i rewizję układu v0.2. |
-| DS18B20 i LPS25HB | Użytkownik potwierdził DS18B20 w obudowie TO-92 oraz LPS25HB na module Pololu 2867. Pinout i zasilanie 3,3 V zweryfikowano w dokumentacji. Montaż i pomiary na płytce stykowej pozostają do wykonania. |
+| DS18B20 i LPS25HB | W prototypie sprawdzono sondę przewodową DS18B20 oraz moduł Pololu 2867. Wyniki odczytów zapisano w [próbach etapu 1](../docs/stage-1.md#próby-na-płytce). |
 | Fotorezystor i elementy pasywne | Dostępne elementy i ich parametry potrzebne do doboru dzielnika oraz sprawdzenia zakresu ADC. |
 | Zestaw testowy | Przewody zasilania i danych, telefon z BLE oraz role Raspberry Pi 3 i STM32. Zgodność adapterów Thread i Zigbee wymaga osobnego potwierdzenia. |
 
@@ -26,7 +26,7 @@ Tabelę połączeń uzupełnimy po identyfikacji części i sprawdzeniu dokument
 | --- | --- | --- | --- |
 | LED | Wyjście cyfrowe, rezystor szeregowy, GND | GPIO10 (J1.10) | Potwierdzić polaryzację LED, dopuszczalny prąd i rezystor. |
 | Przycisk | Wejście cyfrowe, wspólna masa | GPIO11 (J1.11) | Ustalić polaryzację i sposób podciągania. |
-| DS18B20 | DQ, VDD, GND | DQ GPIO18 (J3.10), VDD 3V3 | Dla TO-92 zastosować 4,7 kΩ między DQ i 3V3. |
+| DS18B20 | W sprawdzonej sondzie żółty DQ, czerwony VDD, czarny GND | DQ bezpośrednio do GPIO18 (J3.10), VDD do 3V3, GND do wspólnej masy | Rezystor 4,7 kΩ między wspólnym węzłem DQ/GPIO18 a 3V3. |
 | LPS25HB | SDA, SCL, zasilanie, GND | SDA GPIO22 (J3.6), SCL GPIO23 (J3.5), VIN 3V3 | Dla Pololu 2867 adres domyślny to 0x5D (7 bitów). |
 | Fotorezystor | Dzielnik napięcia, wejście ADC, GND | GPIO2 / ADC1_CH2 (J1.12) | Użyć dzielnika opisanego poniżej i sprawdzić rzeczywiste napięcie wejścia. |
 

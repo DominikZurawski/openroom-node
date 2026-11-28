@@ -1,0 +1,13 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "OpenRoom Node (USB JTAG)",
+            "type": "gdbtarget",
+            "request": "attach",
+            "program": "${workspaceFolder}/build/openroom_node.elf",
+            "buildFlashMonitor": false,
+            "runOpenOCD": true
+        }
+    ]
+}

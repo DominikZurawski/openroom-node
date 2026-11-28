@@ -15,3 +15,6 @@ sdkconfig.ble.local*
 
 AGENTS.md
 ROADMAP.md
+/docs/stage-*.md
+/docs/architecture/
+/hardware/wiring.md

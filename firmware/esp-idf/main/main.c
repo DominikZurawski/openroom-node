@@ -16,6 +16,7 @@
 
 static const char *const TAG = "openroom";
 
+// Zamienia kod przyczyny resetu z ESP-IDF na opis do logu startowego.
 static const char *reset_reason_name(esp_reset_reason_t reason)
 {
     switch (reason) {
@@ -43,6 +44,7 @@ static const char *reset_reason_name(esp_reset_reason_t reason)
 }
 
 #if !CONFIG_OPENROOM_LOCAL_CONTROLLER && !CONFIG_OPENROOM_BLE_DISCOVERY
+// Zapisuje błąd w logu, dzięki czemu pozostałe próby mogą trwać dalej.
 static void report_error(const char *lab, esp_err_t result)
 {
     if (result != ESP_OK) {
@@ -50,6 +52,7 @@ static void report_error(const char *lab, esp_err_t result)
     }
 }
 
+// Uruchamia próbę LED i przycisku w osobnym zadaniu obok pętli pomiarowej.
 static void gpio_task(void *argument)
 {
     (void)argument;
@@ -59,6 +62,12 @@ static void gpio_task(void *argument)
 
 #endif
 
+// ESP-IDF wywołuje app_main w zadaniu FreeRTOS. Poniższe #if wybiera kod
+// aplikacji podczas kompilacji.
+// W VS Code otwórz ESP-IDF: SDK Configuration Editor, a następnie OpenRoom Node.
+// Do zwykłej pracy kontrolera włącz „Start local controller”
+// i ustaw „RTOS experiment” na 0. Opcje definiuje main/Kconfig.projbuild,
+// a edytor zapisuje wybór w firmware/esp-idf/sdkconfig w standardowym buildzie.
 void app_main(void)
 {
     const esp_reset_reason_t reason = esp_reset_reason();

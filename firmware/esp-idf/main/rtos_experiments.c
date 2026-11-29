@@ -21,6 +21,7 @@ static int64_t high_wait_us;
 static bool medium_done;
 static bool medium_done_when_acquired;
 
+// W ISR zapisuje czas zbocza i prosi planistę o przełączenie, gdy obudził zadanie o wyższym priorytecie.
 static void capture_edge(void *unused)
 {
     (void)unused;
@@ -32,6 +33,7 @@ static void capture_edge(void *unused)
     }
 }
 
+// Mierzy opóźnienie ISR → zadanie, a po odczekaniu na ustanie drgań sprawdza stan GPIO.
 static void receive_edges(void *unused)
 {
     (void)unused;
@@ -52,6 +54,7 @@ static void receive_edges(void *unused)
     }
 }
 
+// Konfiguruje przerwanie od zbocza opadającego oraz kolejkę znaczników czasu.
 static void isr_lab_start(void)
 {
     const gpio_config_t input = {
@@ -69,6 +72,7 @@ static void isr_lab_start(void)
     ESP_ERROR_CHECK(gpio_isr_handler_add(GPIO_NUM_11, capture_edge, NULL));
 }
 
+// Odczytuje po kolei licznik powiadomień i maskę bitów, aby porównać oba tryby.
 static void notification_task(void *unused)
 {
     (void)unused;
@@ -81,6 +85,8 @@ static void notification_task(void *unused)
     }
 }
 
+// Wysyła osobne serie powiadomień. Podnosi priorytet nadawcy na czas każdej serii,
+// aby odbiorca dostał wszystkie sygnały przed rozpoczęciem ich obsługi.
 static void notification_lab_start(void)
 {
     ESP_ERROR_CHECK(xTaskCreate(notification_task, "notification", 3072, NULL, 2,
@@ -101,6 +107,7 @@ static void notification_lab_start(void)
     }
 }
 
+// Symuluje obliczenia o ograniczonym czasie, bez dobrowolnego oddawania procesora.
 static void bounded_work(int64_t duration_us)
 {
     const int64_t deadline = esp_timer_get_time() + duration_us;
@@ -109,6 +116,7 @@ static void bounded_work(int64_t duration_us)
     }
 }
 
+// Mierzy czas oczekiwania zadania o wysokim priorytecie na wspólny zasób.
 static void inversion_high(void *unused)
 {
     (void)unused;
@@ -121,6 +129,7 @@ static void inversion_high(void *unused)
     vTaskDelete(NULL);
 }
 
+// Symuluje pracę, która może opóźnić zadanie o niskim priorytecie trzymające zasób.
 static void inversion_medium(void *unused)
 {
     (void)unused;
@@ -130,6 +139,8 @@ static void inversion_medium(void *unused)
     vTaskDelete(NULL);
 }
 
+// W zadaniu o niskim priorytecie zajmuje zasób i uruchamia dwa pozostałe zadania.
+// Porównuje wpływ semafora binarnego i mutexu na czas oczekiwania.
 static void inversion_trial(bool mutex)
 {
     high_wait_us = 0;
@@ -154,6 +165,8 @@ static void inversion_trial(bool mutex)
     vSemaphoreDelete(resource);
 }
 
+// Rejestruje bieżące zadanie w TWDT (watchdog) i pozwala upłynąć limitowi 2 s.
+// Próba oczekuje raportu, podczas gdy planista może uruchamiać inne zadania.
 static void watchdog_trial(void)
 {
     const esp_task_wdt_config_t watchdog = {
@@ -173,6 +186,8 @@ static void watchdog_trial(void)
     ESP_LOGI(TAG, "Watchdog trial finished");
 }
 
+// Uruchamia samodzielną próbę i zwraca true. Dla 0 i 4 zwraca false,
+// aby wystartował kontroler, w którym znajduje się próba przepełnienia kolejki.
 bool rtos_experiment_start(int experiment)
 {
     switch (experiment) {

@@ -43,12 +43,14 @@ static TaskHandle_t button;
 static uint32_t rejected_events;
 static UBaseType_t max_depth;
 
+// Zwraca czas w mikrosekundach do oznaczania zdarzeń i sprawdzania wieku próbek.
 static uint64_t now_us(void)
 {
     return (uint64_t)esp_timer_get_time();
 }
 
-// Called by the lower-priority producers on the single FreeRTOS core.
+// Wysyła zdarzenie do kolejki bez czekania i budzi kontroler. Osobne powiadomienie
+// sygnalizuje przepełnienie nawet wtedy, gdy w kolejce brakuje miejsca.
 static void publish(event_t event)
 {
     if (xQueueSend(events, &event, 0) != pdPASS) {
@@ -63,6 +65,7 @@ static void publish(event_t event)
     xTaskNotify(owner, WAKE_EVENT, eSetBits);
 }
 
+// Obsługuje DS18B20 i co dwie sekundy przekazuje odczyt lub błąd czujnika.
 static void sample_task(void *unused)
 {
     (void)unused;
@@ -102,6 +105,8 @@ static void sample_task(void *unused)
     }
 }
 
+// Odpytuje przycisk i filtruje drgania styków. Po puszczeniu wysyła komendę
+// przełączenia wyjścia w MANUAL przy krótkim naciśnięciu lub powrotu do AUTO przy długim.
 static void button_task(void *unused)
 {
     (void)unused;
@@ -137,6 +142,7 @@ static void button_task(void *unused)
     }
 }
 
+// Loguje opóźnienie obsługi zdarzenia, użycie kolejki, wolny heap i minimalny zapas stosu zadań.
 static void report_metrics(uint64_t latency_us)
 {
     ESP_LOGI(TAG, "event latency=%" PRIu64 " us, queue peak=%u, rejected=%" PRIu32
@@ -149,6 +155,8 @@ static void report_metrics(uint64_t latency_us)
              button ? (unsigned)uxTaskGetStackHighWaterMark(button) : 0);
 }
 
+// Zaokrągla pozostały czas ważności próbki w górę do pełnych ticków RTOS.
+// Kontroler obudzi się po upływie tego czasu także przy pustej kolejce.
 static TickType_t ticks_until_expiry(const controller_t *state)
 {
     if (!state->sample_valid) {
@@ -162,6 +170,8 @@ static TickType_t ticks_until_expiry(const controller_t *state)
     return (remaining * configTICK_RATE_HZ + 999999) / 1000000;
 }
 
+// Zarządza stanem kontrolera i LED po starcie. Odbiera zdarzenia z kolejki
+// i gasi LED po błędzie czujnika, wygaśnięciu próbki lub przepełnieniu kolejki.
 static void controller_task(void *unused)
 {
     (void)unused;
@@ -210,9 +220,15 @@ static void controller_task(void *unused)
             if (state.output_on != previous_output) {
                 gpio_set_level(LED_PIN, state.output_on);
                 const uint64_t latency = now_us() - event.at_us;
-                ESP_LOGI(TAG, "LED %s, mode=%s, event-to-write=%" PRIu64 " us",
-                         state.output_on ? "on" : "off",
-                         state.mode == CONTROLLER_AUTO ? "AUTO" : "MANUAL", latency);
+                const char *output = state.output_on ? "on" : "off";
+                const char *mode = state.mode == CONTROLLER_AUTO ? "AUTO" : "MANUAL";
+                if (state.sample_valid) {
+                    ESP_LOGI(TAG, "LED %s, mode=%s, temperature=%.4f C, event-to-write=%" PRIu64 " us",
+                             output, mode, state.temperature_c, latency);
+                } else {
+                    ESP_LOGI(TAG, "LED %s, mode=%s, event-to-write=%" PRIu64 " us",
+                             output, mode, latency);
+                }
                 previous_output = state.output_on;
             }
             if (event.kind == SENSOR_FAULT) {
@@ -225,6 +241,8 @@ static void controller_task(void *unused)
     }
 }
 
+// Uruchamia samodzielny eksperyment RTOS, jeśli wybrano taki wariant.
+// W trybie kontrolera konfiguruje GPIO, gasi LED i tworzy kolejkę oraz trzy zadania.
 void local_controller_start(void)
 {
     if (rtos_experiment_start(CONFIG_OPENROOM_RTOS_EXPERIMENT)) {

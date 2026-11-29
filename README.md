@@ -34,7 +34,9 @@ Connect the board through its UART port. Substitute your serial port for `PORT` 
 idf.py -p PORT flash monitor
 ```
 
-The default build runs the peripheral labs. GPIO, DS18B20, and LPS25HB operation were verified on the board. The photoresistor ADC hardware test is pending. A FreeRTOS controller and a BLE discovery variant are included and await board validation.
+The default build runs the peripheral labs. GPIO, DS18B20, and LPS25HB operation were verified on the board. The photoresistor ADC hardware test is pending.
+
+To run the local controller, enable **OpenRoom Node → Start local controller** in the ESP-IDF SDK Configuration Editor or `idf.py menuconfig`. Set **RTOS experiment** to `0` and rebuild. Automatic and manual control, temperature hysteresis, and safe shutdown after sensor loss were verified on the board. The BLE discovery variant awaits board validation.
 
 ## Host tests
 

@@ -26,6 +26,7 @@ static const struct {
     [BLE_LED_SECURING] = {16, 8, 0, 100},
     [BLE_LED_SECURE] = {0, 16, 0, 0},
     [BLE_LED_ERROR] = {16, 0, 0, 200},
+    [BLE_LED_WIFI_RETRY] = {16, 8, 0, 500},
 };
 
 // Odświeża RGB w osobnym zadaniu. Nowy stan przerywa oczekiwanie na kolejny błysk.

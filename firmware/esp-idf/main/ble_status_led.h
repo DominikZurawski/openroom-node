@@ -7,6 +7,7 @@ typedef enum {
     BLE_LED_SECURING,
     BLE_LED_SECURE,
     BLE_LED_ERROR,
+    BLE_LED_WIFI_RETRY,
 } ble_status_led_state_t;
 
 // Przygotowuje pokładową RGB i uruchamia zadanie sygnalizacji.

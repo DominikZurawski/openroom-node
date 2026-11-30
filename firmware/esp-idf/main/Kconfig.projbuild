@@ -8,13 +8,20 @@ config OPENROOM_RTOS_EXPERIMENT
     int "RTOS experiment (0=off, 1=ISR, 2=notifications, 3=inversion, 4=overflow, 5=watchdog)" if OPENROOM_LOCAL_CONTROLLER
     range 0 5
     default 0
-    depends on OPENROOM_LOCAL_CONTROLLER || OPENROOM_BLE_DISCOVERY
+    depends on OPENROOM_LOCAL_CONTROLLER || OPENROOM_BLE_DISCOVERY || OPENROOM_WIFI_PROVISIONING
 
 config OPENROOM_BLE_DISCOVERY
     bool "Start the BLE discovery service"
     depends on BT_NIMBLE_ENABLED && BT_NIMBLE_ROLE_PERIPHERAL && BT_NIMBLE_GATT_SERVER
     depends on BT_NIMBLE_GAP_SERVICE
     depends on !OPENROOM_LOCAL_CONTROLLER
+    default n
+
+config OPENROOM_WIFI_PROVISIONING
+    bool "Start local controller and secure Wi-Fi provisioning"
+    depends on BT_NIMBLE_ENABLED && BT_NIMBLE_ROLE_PERIPHERAL && BT_NIMBLE_GATT_SERVER
+    depends on ESP_PROTOCOMM_SUPPORT_SECURITY_VERSION_2
+    depends on !OPENROOM_LOCAL_CONTROLLER && !OPENROOM_BLE_DISCOVERY
     default n
 
 endmenu

@@ -58,12 +58,12 @@ static uint32_t rejected_events;
 static UBaseType_t max_depth;
 static portMUX_TYPE metrics_lock = portMUX_INITIALIZER_UNLOCKED;
 
-#if CONFIG_OPENROOM_BLE_DISCOVERY
-// Odczytuje GPIO przycisku po starcie kontrolera. Stan niski oznacza wciśnięcie.
+/** @brief Sprawdza fizyczne wciśnięcie przycisku po inicjalizacji GPIO przez kontroler. */
 bool local_controller_button_pressed(void)
 {
     return gpio_get_level(BUTTON_PIN) == 0;
 }
+#if CONFIG_OPENROOM_BLE_DISCOVERY || CONFIG_OPENROOM_WIFI_PROVISIONING
 static portMUX_TYPE snapshot_lock = portMUX_INITIALIZER_UNLOCKED;
 /** @brief Migawka dla NimBLE z czasem pomiaru. Oba pola chroni blokada snapshot_lock. */
 static struct {
@@ -78,14 +78,18 @@ static struct {
     uint8_t result;
 } ble_result;
 
-// Zapamiętuje wynik wykonania razem z numerem sesji i identyfikatorem żądania.
+/** @brief Zapisuje wynik komendy zdalnej wraz z sesją i identyfikatorem żądania. */
 static void record_ble_result(uint32_t session, uint8_t request_id, uint8_t kind, uint8_t result)
 {
     ble_result.session = session;
     ble_result.request_id = request_id;
     ble_result.kind = kind;
     ble_result.result = result;
+#if CONFIG_OPENROOM_WIFI_PROVISIONING
+    ESP_LOGI(TAG, "MQTT request result: id=0x%02X kind=%u result=%u",
+#else
     ESP_LOGI(TAG, "BLE request result: id=0x%02X kind=%u result=%u",
+#endif
              (unsigned)request_id, (unsigned)kind, (unsigned)result);
 }
 
@@ -153,7 +157,7 @@ static bool publish(event_t event)
     return true;
 }
 
-#if CONFIG_OPENROOM_BLE_DISCOVERY
+#if CONFIG_OPENROOM_BLE_DISCOVERY || CONFIG_OPENROOM_WIFI_PROVISIONING
 // Przenosi wartości i identyfikator sesji. Dopiero odbiorca zmienia progi.
 bool local_controller_request_thresholds(double lower_c, double upper_c,
                                          uint32_t session, uint8_t request_id)
@@ -165,7 +169,7 @@ bool local_controller_request_thresholds(double lower_c, double upper_c,
     });
 }
 
-// Zachowuje identyfikator komendy do późniejszego odczytu jej wyniku przez GATT.
+/** @brief Kolejkuje komendę i zachowuje sesję oraz identyfikator dla transportu zdalnego. */
 bool local_controller_request_command(controller_command_t command,
                                       uint32_t session, uint8_t request_id)
 {
@@ -294,7 +298,7 @@ static void controller_task(void *unused)
     (void)unused;
     controller_t state;
     controller_init(&state);
-#if CONFIG_OPENROOM_BLE_DISCOVERY
+#if CONFIG_OPENROOM_BLE_DISCOVERY || CONFIG_OPENROOM_WIFI_PROVISIONING
     publish_snapshot(&state);
 #endif
     unsigned events_handled = 0;
@@ -305,7 +309,7 @@ static void controller_task(void *unused)
         if (signals & WAKE_OVERFLOW) {
             controller_fault(&state);
             gpio_set_level(LED_PIN, 0);
-#if CONFIG_OPENROOM_BLE_DISCOVERY
+#if CONFIG_OPENROOM_BLE_DISCOVERY || CONFIG_OPENROOM_WIFI_PROVISIONING
             publish_snapshot(&state);
 #endif
             xQueueReset(events);
@@ -318,7 +322,7 @@ static void controller_task(void *unused)
         controller_tick(&state, now_us());
         if (was_valid && !state.sample_valid) {
             gpio_set_level(LED_PIN, 0);
-#if CONFIG_OPENROOM_BLE_DISCOVERY
+#if CONFIG_OPENROOM_BLE_DISCOVERY || CONFIG_OPENROOM_WIFI_PROVISIONING
             publish_snapshot(&state);
 #endif
             const uint64_t overdue = now_us() - state.sample_at_us - CONTROLLER_SAMPLE_MAX_AGE_US;
@@ -348,7 +352,7 @@ static void controller_task(void *unused)
 #endif
                 break;
             case BLE_COMMAND:
-#if CONFIG_OPENROOM_BLE_DISCOVERY
+#if CONFIG_OPENROOM_BLE_DISCOVERY || CONFIG_OPENROOM_WIFI_PROVISIONING
                 record_ble_result(event.ble_command.session, event.ble_command.request_id, 2,
                                   controller_command(&state, event.ble_command.command, now) ? 1 : 2);
 #endif
@@ -369,7 +373,7 @@ static void controller_task(void *unused)
                 }
                 previous_output = state.output_on;
             }
-#if CONFIG_OPENROOM_BLE_DISCOVERY
+#if CONFIG_OPENROOM_BLE_DISCOVERY || CONFIG_OPENROOM_WIFI_PROVISIONING
             publish_snapshot(&state);
 #endif
             if (event.kind == SENSOR_FAULT) {

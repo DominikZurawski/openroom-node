@@ -8,6 +8,14 @@
             "program": "${workspaceFolder}/build/openroom_node.elf",
             "buildFlashMonitor": false,
             "runOpenOCD": true
+        },
+        {
+            "name": "OpenRoom Node Wi-Fi (USB JTAG)",
+            "type": "gdbtarget",
+            "request": "attach",
+            "program": "${workspaceFolder}/build-wifi/openroom_node.elf",
+            "buildFlashMonitor": false,
+            "runOpenOCD": true
         }
     ]
 }

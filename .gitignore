@@ -3,6 +3,7 @@
 **/build/
 **/build-*/
 *.log
+__pycache__/
 /firmware/esp-idf/managed_components/
 
 # Lokalne konfiguracje i sekrety
@@ -12,6 +13,8 @@
 sdkconfig
 sdkconfig.old
 sdkconfig.ble.local*
+sdkconfig.wifi.local*
+/firmware/esp-idf/prov-keys.local.bin
 
 AGENTS.md
 ROADMAP.md

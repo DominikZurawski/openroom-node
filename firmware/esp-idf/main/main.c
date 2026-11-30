@@ -11,7 +11,11 @@
 #if CONFIG_OPENROOM_BLE_DISCOVERY
 #include "ble_discovery.h"
 #endif
-#if CONFIG_OPENROOM_LOCAL_CONTROLLER || CONFIG_OPENROOM_BLE_DISCOVERY
+#if CONFIG_OPENROOM_WIFI_PROVISIONING
+#include "ble_status_led.h"
+#include "wifi_setup.h"
+#endif
+#if CONFIG_OPENROOM_LOCAL_CONTROLLER || CONFIG_OPENROOM_BLE_DISCOVERY || CONFIG_OPENROOM_WIFI_PROVISIONING
 #include "local_controller.h"
 #endif
 
@@ -44,7 +48,7 @@ static const char *reset_reason_name(esp_reset_reason_t reason)
     }
 }
 
-#if !CONFIG_OPENROOM_LOCAL_CONTROLLER && !CONFIG_OPENROOM_BLE_DISCOVERY
+#if !CONFIG_OPENROOM_LOCAL_CONTROLLER && !CONFIG_OPENROOM_BLE_DISCOVERY && !CONFIG_OPENROOM_WIFI_PROVISIONING
 // Zapisuje błąd w logu, dzięki czemu pozostałe próby mogą trwać dalej.
 static void report_error(const char *lab, esp_err_t result)
 {
@@ -69,6 +73,7 @@ static void gpio_task(void *argument)
 // Do zwykłej pracy kontrolera włącz „Start local controller”
 // i ustaw „RTOS experiment” na 0. Opcje definiuje main/Kconfig.projbuild,
 // a edytor zapisuje wybór w firmware/esp-idf/sdkconfig w standardowym buildzie.
+// W wariancie Wi-Fi uruchamia kontroler i RGB przed siecią. Błędy sieci nie resetują płytki.
 void app_main(void)
 {
     const esp_reset_reason_t reason = esp_reset_reason();
@@ -77,6 +82,14 @@ void app_main(void)
 #if CONFIG_OPENROOM_BLE_DISCOVERY
     local_controller_start();
     ESP_ERROR_CHECK(ble_discovery_start());
+#elif CONFIG_OPENROOM_WIFI_PROVISIONING
+    local_controller_start();
+    ble_status_led_start();
+    const esp_err_t wifi = wifi_setup_start();
+    if (wifi != ESP_OK) {
+        ble_status_led_set(BLE_LED_ERROR);
+        ESP_LOGW(TAG, "Wi-Fi setup unavailable: %s", esp_err_to_name(wifi));
+    }
 #elif CONFIG_OPENROOM_LOCAL_CONTROLLER
     local_controller_start();
 #else

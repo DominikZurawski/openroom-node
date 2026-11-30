@@ -30,6 +30,6 @@ local_controller_snapshot_t local_controller_read_snapshot(void);
 bool local_controller_request_thresholds(double lower_c, double upper_c,
                                          uint32_t session, uint8_t request_id);
 
-// Przekazuje zweryfikowaną komendę BLE do zadania kontrolera bez czekania.
+/** @brief Przekazuje zweryfikowaną komendę z BLE lub MQTT do kolejki kontrolera. */
 bool local_controller_request_command(controller_command_t command,
                                       uint32_t session, uint8_t request_id);

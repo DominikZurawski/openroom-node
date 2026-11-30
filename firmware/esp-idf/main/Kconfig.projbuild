@@ -5,10 +5,10 @@ config OPENROOM_LOCAL_CONTROLLER
     default n
 
 config OPENROOM_RTOS_EXPERIMENT
-    int "RTOS experiment (0=off, 1=ISR, 2=notifications, 3=inversion, 4=overflow, 5=watchdog)"
+    int "RTOS experiment (0=off, 1=ISR, 2=notifications, 3=inversion, 4=overflow, 5=watchdog)" if OPENROOM_LOCAL_CONTROLLER
     range 0 5
     default 0
-    depends on OPENROOM_LOCAL_CONTROLLER
+    depends on OPENROOM_LOCAL_CONTROLLER || OPENROOM_BLE_DISCOVERY
 
 config OPENROOM_BLE_DISCOVERY
     bool "Start the BLE discovery service"

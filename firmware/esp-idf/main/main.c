@@ -10,7 +10,8 @@
 
 #if CONFIG_OPENROOM_BLE_DISCOVERY
 #include "ble_discovery.h"
-#elif CONFIG_OPENROOM_LOCAL_CONTROLLER
+#endif
+#if CONFIG_OPENROOM_LOCAL_CONTROLLER || CONFIG_OPENROOM_BLE_DISCOVERY
 #include "local_controller.h"
 #endif
 
@@ -74,6 +75,7 @@ void app_main(void)
     ESP_LOGI(TAG, "OpenRoom Node started (ESP-IDF %s)", esp_get_idf_version());
     ESP_LOGI(TAG, "Reset reason: %s (%d)", reset_reason_name(reason), (int)reason);
 #if CONFIG_OPENROOM_BLE_DISCOVERY
+    local_controller_start();
     ESP_ERROR_CHECK(ble_discovery_start());
 #elif CONFIG_OPENROOM_LOCAL_CONTROLLER
     local_controller_start();

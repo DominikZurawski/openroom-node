@@ -36,7 +36,20 @@ idf.py -p PORT flash monitor
 
 The default build runs the peripheral labs. GPIO, DS18B20, and LPS25HB operation were verified on the board. The photoresistor ADC hardware test is pending.
 
-To run the local controller, enable **OpenRoom Node → Start local controller** in the ESP-IDF SDK Configuration Editor or `idf.py menuconfig`. Set **RTOS experiment** to `0` and rebuild. Automatic and manual control, temperature hysteresis, and safe shutdown after sensor loss were verified on the board. The BLE discovery variant awaits board validation.
+To run the local controller, enable **OpenRoom Node → Start local controller** in the ESP-IDF SDK Configuration Editor or `idf.py menuconfig`. Set **RTOS experiment** to `0` and rebuild. Automatic and manual control, temperature hysteresis, and safe shutdown after sensor loss were verified on the board.
+
+### BLE controller
+
+From `firmware/esp-idf`, build the BLE variant in a separate directory and flash it over UART. Replace `PORT` with the board's serial port.
+
+```sh
+idf.py -B build-ble "-DSDKCONFIG=sdkconfig.ble.local" "-DSDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.ble" "-DIDF_TARGET=esp32c6" build
+idf.py -B build-ble -p PORT flash monitor
+```
+
+The ESP32-C6 advertises as **OpenRoom Node**. The custom GATT service at `612b6500-4e0a-43bb-923a-adc378e2c6c4` exposes temperature and controller state through Read and Notify, thresholds through Read and Write Request, and control commands through Write Request. nRF Connect for Mobile was used to verify discovery, control, notifications, and reconnection after a board restart.
+
+Writes require an encrypted link. The prototype uses LE Secure Connections Just Works with bonding. Just Works provides no protection against an active man-in-the-middle during initial pairing.
 
 ## Host tests
 

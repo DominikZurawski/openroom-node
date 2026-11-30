@@ -23,8 +23,10 @@ enum {
     REPORT_INTERVAL = 10,
 };
 
-typedef enum { SAMPLE, SENSOR_FAULT, COMMAND } event_kind_t;
+/** @brief Rodzaj zdarzenia wyznacza, które pole unii odczyta zadanie kontrolera. */
+typedef enum { SAMPLE, SENSOR_FAULT, COMMAND, THRESHOLDS, BLE_COMMAND } event_kind_t;
 
+/** @brief Zdarzenie kopiowane do kolejki wraz z czasem jego powstania w mikrosekundach. */
 typedef struct {
     event_kind_t kind;
     uint64_t at_us;
@@ -32,6 +34,18 @@ typedef struct {
         double temperature_c;
         controller_command_t command;
         esp_err_t error;
+        /** @brief Nowe progi i identyfikatory potrzebne do zwrócenia wyniku przez BLE. */
+        struct {
+            controller_config_t config;
+            uint32_t session;
+            uint8_t request_id;
+        } thresholds;
+        /** @brief Komenda BLE wraz z sesją połączenia i identyfikatorem żądania. */
+        struct {
+            controller_command_t command;
+            uint32_t session;
+            uint8_t request_id;
+        } ble_command;
     };
 } event_t;
 
@@ -42,6 +56,75 @@ static TaskHandle_t sampler;
 static TaskHandle_t button;
 static uint32_t rejected_events;
 static UBaseType_t max_depth;
+static portMUX_TYPE metrics_lock = portMUX_INITIALIZER_UNLOCKED;
+
+#if CONFIG_OPENROOM_BLE_DISCOVERY
+// Odczytuje GPIO przycisku po starcie kontrolera. Stan niski oznacza wciśnięcie.
+bool local_controller_button_pressed(void)
+{
+    return gpio_get_level(BUTTON_PIN) == 0;
+}
+static portMUX_TYPE snapshot_lock = portMUX_INITIALIZER_UNLOCKED;
+/** @brief Migawka dla NimBLE z czasem pomiaru. Oba pola chroni blokada snapshot_lock. */
+static struct {
+    local_controller_snapshot_t state;
+    uint64_t at_us;
+} controller_snapshot;
+/** @brief Ostatni wynik zapisu BLE. Zadanie kontrolera kopiuje go do publikowanej migawki. */
+static struct {
+    uint32_t session;
+    uint8_t request_id;
+    uint8_t kind;
+    uint8_t result;
+} ble_result;
+
+// Zapamiętuje wynik wykonania razem z numerem sesji i identyfikatorem żądania.
+static void record_ble_result(uint32_t session, uint8_t request_id, uint8_t kind, uint8_t result)
+{
+    ble_result.session = session;
+    ble_result.request_id = request_id;
+    ble_result.kind = kind;
+    ble_result.result = result;
+    ESP_LOGI(TAG, "BLE request result: id=0x%02X kind=%u result=%u",
+             (unsigned)request_id, (unsigned)kind, (unsigned)result);
+}
+
+// Tylko zadanie kontrolera zapisuje migawkę. Sekcja krytyczna zapobiega
+// odczytaniu przez NimBLE pól pochodzących z różnych aktualizacji.
+static void publish_snapshot(const controller_t *state)
+{
+    portENTER_CRITICAL(&snapshot_lock);
+    controller_snapshot.state = (local_controller_snapshot_t){
+        .temperature_c = state->temperature_c,
+        .lower_c = state->config.lower_c,
+        .upper_c = state->config.upper_c,
+        .sample_valid = state->sample_valid,
+        .manual = state->mode == CONTROLLER_MANUAL,
+        .led_on = state->output_on,
+        .result_session = ble_result.session,
+        .result_request_id = ble_result.request_id,
+        .result_kind = ble_result.kind,
+        .result_code = ble_result.result,
+    };
+    controller_snapshot.at_us = state->sample_at_us;
+    portEXIT_CRITICAL(&snapshot_lock);
+}
+
+// Kopiuje stan dla odczytu przez BLE. Po zwolnieniu blokady sprawdza wiek
+// próbki, więc odczyt nie zwróci starej temperatury jako ważnego pomiaru.
+local_controller_snapshot_t local_controller_read_snapshot(void)
+{
+    portENTER_CRITICAL(&snapshot_lock);
+    local_controller_snapshot_t snapshot = controller_snapshot.state;
+    const uint64_t at_us = controller_snapshot.at_us;
+    portEXIT_CRITICAL(&snapshot_lock);
+
+    if ((uint64_t)esp_timer_get_time() - at_us >= CONTROLLER_SAMPLE_MAX_AGE_US) {
+        snapshot.sample_valid = false;
+    }
+    return snapshot;
+}
+#endif
 
 // Zwraca czas w mikrosekundach do oznaczania zdarzeń i sprawdzania wieku próbek.
 static uint64_t now_us(void)
@@ -49,21 +132,50 @@ static uint64_t now_us(void)
     return (uint64_t)esp_timer_get_time();
 }
 
-// Wysyła zdarzenie do kolejki bez czekania i budzi kontroler. Osobne powiadomienie
-// sygnalizuje przepełnienie nawet wtedy, gdy w kolejce brakuje miejsca.
-static void publish(event_t event)
+// Wysyła zdarzenie bez czekania i zwraca wynik zapisu do kolejki.
+// W razie przepełnienia budzi kontroler osobnym powiadomieniem.
+static bool publish(event_t event)
 {
     if (xQueueSend(events, &event, 0) != pdPASS) {
+        portENTER_CRITICAL(&metrics_lock);
         ++rejected_events;
+        portEXIT_CRITICAL(&metrics_lock);
         xTaskNotify(owner, WAKE_OVERFLOW, eSetBits);
-        return;
+        return false;
     }
     const UBaseType_t depth = uxQueueMessagesWaiting(events);
+    portENTER_CRITICAL(&metrics_lock);
     if (depth > max_depth) {
         max_depth = depth;
     }
+    portEXIT_CRITICAL(&metrics_lock);
     xTaskNotify(owner, WAKE_EVENT, eSetBits);
+    return true;
 }
+
+#if CONFIG_OPENROOM_BLE_DISCOVERY
+// Przenosi wartości i identyfikator sesji. Dopiero odbiorca zmienia progi.
+bool local_controller_request_thresholds(double lower_c, double upper_c,
+                                         uint32_t session, uint8_t request_id)
+{
+    return publish((event_t){
+        .kind = THRESHOLDS,
+        .at_us = now_us(),
+        .thresholds = {{.lower_c = lower_c, .upper_c = upper_c}, session, request_id},
+    });
+}
+
+// Zachowuje identyfikator komendy do późniejszego odczytu jej wyniku przez GATT.
+bool local_controller_request_command(controller_command_t command,
+                                      uint32_t session, uint8_t request_id)
+{
+    return publish((event_t){
+        .kind = BLE_COMMAND,
+        .at_us = now_us(),
+        .ble_command = {command, session, request_id},
+    });
+}
+#endif
 
 // Obsługuje DS18B20 i co dwie sekundy przekazuje odczyt lub błąd czujnika.
 static void sample_task(void *unused)
@@ -142,12 +254,16 @@ static void button_task(void *unused)
     }
 }
 
-// Loguje opóźnienie obsługi zdarzenia, użycie kolejki, wolny heap i minimalny zapas stosu zadań.
+// Kopiuje współdzielone liczniki, a następnie loguje opóźnienie i zapas pamięci.
 static void report_metrics(uint64_t latency_us)
 {
+    portENTER_CRITICAL(&metrics_lock);
+    const UBaseType_t depth = max_depth;
+    const uint32_t rejected = rejected_events;
+    portEXIT_CRITICAL(&metrics_lock);
     ESP_LOGI(TAG, "event latency=%" PRIu64 " us, queue peak=%u, rejected=%" PRIu32
              ", heap=%zu, min heap=%zu, stack min owner=%u sample=%u button=%u B",
-             latency_us, (unsigned)max_depth, rejected_events,
+             latency_us, (unsigned)depth, rejected,
              heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT),
              heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT),
              (unsigned)uxTaskGetStackHighWaterMark(NULL),
@@ -170,13 +286,17 @@ static TickType_t ticks_until_expiry(const controller_t *state)
     return (remaining * configTICK_RATE_HZ + 999999) / 1000000;
 }
 
-// Zarządza stanem kontrolera i LED po starcie. Odbiera zdarzenia z kolejki
-// i gasi LED po błędzie czujnika, wygaśnięciu próbki lub przepełnieniu kolejki.
+// Odbiera pomiary, przycisk oraz konfigurację i komendy BLE. Jako jedyne zadanie zmienia stan
+// kontrolera i GPIO LED. W wariancie BLE publikuje także migawkę do odczytu.
+// Gasi LED po błędzie czujnika, wygaśnięciu próbki lub przepełnieniu kolejki.
 static void controller_task(void *unused)
 {
     (void)unused;
     controller_t state;
     controller_init(&state);
+#if CONFIG_OPENROOM_BLE_DISCOVERY
+    publish_snapshot(&state);
+#endif
     unsigned events_handled = 0;
 
     for (;;) {
@@ -185,6 +305,9 @@ static void controller_task(void *unused)
         if (signals & WAKE_OVERFLOW) {
             controller_fault(&state);
             gpio_set_level(LED_PIN, 0);
+#if CONFIG_OPENROOM_BLE_DISCOVERY
+            publish_snapshot(&state);
+#endif
             xQueueReset(events);
             ESP_LOGW(TAG, "Queue overflow: LED off and pending events discarded");
             continue;
@@ -195,6 +318,9 @@ static void controller_task(void *unused)
         controller_tick(&state, now_us());
         if (was_valid && !state.sample_valid) {
             gpio_set_level(LED_PIN, 0);
+#if CONFIG_OPENROOM_BLE_DISCOVERY
+            publish_snapshot(&state);
+#endif
             const uint64_t overdue = now_us() - state.sample_at_us - CONTROLLER_SAMPLE_MAX_AGE_US;
             ESP_LOGW(TAG, "Sample expired, off latency=%" PRIu64 " us", overdue);
             previous_output = false;
@@ -215,6 +341,18 @@ static void controller_task(void *unused)
                     ESP_LOGW(TAG, "Command rejected: no valid sample");
                 }
                 break;
+            case THRESHOLDS:
+#if CONFIG_OPENROOM_BLE_DISCOVERY
+                record_ble_result(event.thresholds.session, event.thresholds.request_id, 1,
+                                  controller_configure(&state, event.thresholds.config, now) ? 1 : 3);
+#endif
+                break;
+            case BLE_COMMAND:
+#if CONFIG_OPENROOM_BLE_DISCOVERY
+                record_ble_result(event.ble_command.session, event.ble_command.request_id, 2,
+                                  controller_command(&state, event.ble_command.command, now) ? 1 : 2);
+#endif
+                break;
             }
 
             if (state.output_on != previous_output) {
@@ -231,6 +369,9 @@ static void controller_task(void *unused)
                 }
                 previous_output = state.output_on;
             }
+#if CONFIG_OPENROOM_BLE_DISCOVERY
+            publish_snapshot(&state);
+#endif
             if (event.kind == SENSOR_FAULT) {
                 ESP_LOGW(TAG, "DS18B20: %s", esp_err_to_name(event.error));
             }

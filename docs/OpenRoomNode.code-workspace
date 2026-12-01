@@ -1,0 +1,146 @@
+{
+    "folders": [
+        {
+            "name": "esp-idf (firmware)",
+            "path": "../firmware/esp-idf"
+        },
+        {
+            "name": "thread (firmware)",
+            "path": "../firmware/thread"
+        },
+        {
+            "name": "OpenRoomNode (repozytorium)",
+            "path": ".."
+        }
+    ],
+    "settings": {},
+    "tasks": {
+        "version": "2.0.0",
+        "tasks": [
+            {
+                "label": "OpenRoom Wi-Fi: Build",
+                "type": "process",
+                "command": "bash",
+                "linux": {
+                    "command": "bash",
+                    "args": [
+                        "-c",
+                        "source \"$HOME/.espressif/tools/activate_idf_v5.5.6.sh\" && exec \"$IDF_PYTHON_ENV_PATH/bin/python\" \"$IDF_PATH/tools/idf.py\" -B build-wifi-ubuntu -D IDF_TARGET=esp32c6 -D SDKCONFIG=sdkconfig.wifi.local -D \"SDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.wifi\" build"
+                    ]
+                },
+                "windows": {
+                    "command": "cmd.exe",
+                    "args": [
+                        "/d",
+                        "/c",
+                        "call C:\\Espressif\\frameworks\\esp-idf-v5.5.6-2\\export.bat && idf.py -B build-wifi -D IDF_TARGET=esp32c6 -D SDKCONFIG=sdkconfig.wifi.local -D SDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.wifi build"
+                    ]
+                },
+                "options": {
+                    "cwd": "${workspaceFolder:esp-idf (firmware)}"
+                },
+                "problemMatcher": [],
+                "group": {
+                    "kind": "build",
+                    "isDefault": true
+                }
+            },
+            {
+                "label": "OpenRoom Wi-Fi: Flash",
+                "type": "process",
+                "command": "bash",
+                "linux": {
+                    "command": "bash",
+                    "args": [
+                        "-c",
+                        "set -e\nsource \"$HOME/.espressif/tools/activate_idf_v5.5.6.sh\"\nport=/dev/ttyUSB0\nif [[ ! -c \"$port\" || ! -s build-wifi-ubuntu/flash_args ]]; then\n    echo \"Sprawdź port $port oraz wykonaj Build.\" >&2\n    exit 1\nfi\ncd build-wifi-ubuntu\nif [[ -r \"$port\" && -w \"$port\" ]]; then\n    exec \"$IDF_PYTHON_ENV_PATH/bin/python\" -m esptool --chip esp32c6 --port \"$port\" write_flash @flash_args\nfi\n# Zmieniamy grupę procesu, zachowując UID użytkownika.\nexec sudo -u \"$(id -un)\" -g dialout -- \"$IDF_PYTHON_ENV_PATH/bin/python\" -m esptool --chip esp32c6 --port \"$port\" write_flash @flash_args"
+                    ]
+                },
+                "windows": {
+                    "command": "cmd.exe",
+                    "args": [
+                        "/d",
+                        "/c",
+                        "call C:\\Espressif\\frameworks\\esp-idf-v5.5.6-2\\export.bat && cd build-wifi && python -m esptool --chip esp32c6 --port COM3 write_flash @flash_args"
+                    ]
+                },
+                "options": {
+                    "cwd": "${workspaceFolder:esp-idf (firmware)}"
+                },
+                "problemMatcher": []
+            },
+            {
+                "label": "OpenRoom Thread: Build",
+                "type": "process",
+                "command": "bash",
+                "linux": {
+                    "command": "bash",
+                    "args": [
+                        "-c",
+                        "source \"$HOME/.espressif/tools/activate_idf_v5.5.6.sh\" && exec \"$IDF_PYTHON_ENV_PATH/bin/python\" \"$IDF_PATH/tools/idf.py\" -B build-thread-ubuntu -D IDF_TARGET=esp32c6 build"
+                    ]
+                },
+                "windows": {
+                    "command": "cmd.exe",
+                    "args": [
+                        "/d",
+                        "/c",
+                        "call C:\\Espressif\\frameworks\\esp-idf-v5.5.6-2\\export.bat && idf.py -B build-thread -D IDF_TARGET=esp32c6 build"
+                    ]
+                },
+                "options": {
+                    "cwd": "${workspaceFolder:thread (firmware)}"
+                },
+                "problemMatcher": []
+            },
+            {
+                "label": "OpenRoom Thread: Flash",
+                "type": "process",
+                "command": "bash",
+                "linux": {
+                    "command": "bash",
+                    "args": [
+                        "-c",
+                        "set -e\nsource \"$HOME/.espressif/tools/activate_idf_v5.5.6.sh\"\nport=/dev/ttyUSB0\nif [[ ! -c \"$port\" || ! -s build-thread-ubuntu/flash_args ]]; then\n    echo \"Sprawdź port $port oraz wykonaj Build.\" >&2\n    exit 1\nfi\ncd build-thread-ubuntu\nif [[ -r \"$port\" && -w \"$port\" ]]; then\n    exec \"$IDF_PYTHON_ENV_PATH/bin/python\" -m esptool --chip esp32c6 --port \"$port\" write_flash @flash_args\nfi\n# Zmieniamy grupę procesu, zachowując UID użytkownika.\nexec sudo -u \"$(id -un)\" -g dialout -- \"$IDF_PYTHON_ENV_PATH/bin/python\" -m esptool --chip esp32c6 --port \"$port\" write_flash @flash_args"
+                    ]
+                },
+                "windows": {
+                    "command": "cmd.exe",
+                    "args": [
+                        "/d",
+                        "/c",
+                        "call C:\\Espressif\\frameworks\\esp-idf-v5.5.6-2\\export.bat && cd build-thread && python -m esptool --chip esp32c6 --port COM3 write_flash @flash_args"
+                    ]
+                },
+                "options": {
+                    "cwd": "${workspaceFolder:thread (firmware)}"
+                },
+                "problemMatcher": []
+            },
+            {
+                "label": "OpenRoom Thread: Monitor",
+                "type": "process",
+                "command": "bash",
+                "linux": {
+                    "command": "bash",
+                    "args": [
+                        "-c",
+                        "set -e\nsource \"$HOME/.espressif/tools/activate_idf_v5.5.6.sh\"\nport=/dev/ttyUSB0\nif [[ ! -c \"$port\" || ! -s build-thread-ubuntu/flash_args ]]; then\n    echo \"Sprawdź port $port oraz wykonaj Build.\" >&2\n    exit 1\nfi\ncd build-thread-ubuntu\nif [[ -r \"$port\" && -w \"$port\" ]]; then\n    exec \"$IDF_PYTHON_ENV_PATH/bin/python\" -m esp_idf_monitor --target esp32c6 --port \"$port\" --baud 115200 openroom_thread.elf\nfi\n# Zmieniamy grupę procesu, zachowując UID użytkownika.\nexec sudo -u \"$(id -un)\" -g dialout -- \"$IDF_PYTHON_ENV_PATH/bin/python\" -m esp_idf_monitor --target esp32c6 --port \"$port\" --baud 115200 openroom_thread.elf"
+                    ]
+                },
+                "windows": {
+                    "command": "cmd.exe",
+                    "args": [
+                        "/d",
+                        "/c",
+                        "call C:\\Espressif\\frameworks\\esp-idf-v5.5.6-2\\export.bat && cd build-thread && python -m esp_idf_monitor --target esp32c6 --port COM3 --baud 115200 openroom_thread.elf"
+                    ]
+                },
+                "options": {
+                    "cwd": "${workspaceFolder:thread (firmware)}"
+                },
+                "problemMatcher": []
+            }
+        ]
+    }
+}

@@ -1,5 +1,7 @@
 #include "sensor_labs.h"
 
+#include <stdbool.h>
+
 #include "driver/i2c_master.h"
 #include "esp_check.h"
 
@@ -21,6 +23,7 @@ enum {
     PRESSURE_READY = 0x02,
 };
 
+// Uruchamia I²C na GPIO22/23 i rejestruje LPS25HB pod adresem 0x5D.
 esp_err_t pressure_lab_init(void)
 {
     const i2c_master_bus_config_t bus_config = {
@@ -44,16 +47,17 @@ esp_err_t pressure_lab_init(void)
     return result;
 }
 
+// Odczytuje rejestry przez pojedynczą transakcję I²C z ograniczonym czasem oczekiwania.
 static esp_err_t read_registers(uint8_t reg, uint8_t *data, size_t size)
 {
     return i2c_master_transmit_receive(sensor, &reg, 1, data, size, TRANSFER_TIMEOUT_MS);
 }
 
-esp_err_t pressure_lab_sample(void)
+// Konfiguruje LPS25HB po sprawdzeniu WHO_AM_I i odczytuje gotową próbkę jako liczbę ze znakiem.
+static esp_err_t read_pressure_raw(int32_t *raw, uint8_t bytes[3])
 {
     static bool configured;
     uint8_t status;
-    uint8_t bytes[3];
     esp_err_t result;
 
     if (!configured) {
@@ -71,13 +75,14 @@ esp_err_t pressure_lab_sample(void)
     }
 
     result = read_registers(STATUS_REG, &status, 1);
-    if (result == ESP_OK && (status & PRESSURE_READY)) {
-        result = read_registers(PRESS_OUT_XL | AUTO_INCREMENT, bytes, sizeof(bytes));
+    if (result == ESP_OK) {
+        if (!(status & PRESSURE_READY)) {
+            return ESP_ERR_NOT_FINISHED;
+        }
+        result = read_registers(PRESS_OUT_XL | AUTO_INCREMENT, bytes, 3);
         if (result == ESP_OK) {
             const uint32_t bits = (uint32_t)bytes[2] << 16 | (uint32_t)bytes[1] << 8 | bytes[0];
-            const int32_t raw = (int32_t)bits - ((bits & 0x800000) ? 0x1000000 : 0);
-            ESP_LOGI(TAG, "Pressure %.2f hPa, bytes %02X %02X %02X",
-                     raw / 4096.0, bytes[0], bytes[1], bytes[2]);
+            *raw = (int32_t)bits - ((bits & 0x800000) ? 0x1000000 : 0);
         }
     }
 
@@ -85,4 +90,29 @@ esp_err_t pressure_lab_sample(void)
         configured = false;
     }
     return result;
+}
+
+// Przekazuje ciśnienie bezwzględne w hPa. Brak nowej próbki zwraca ESP_ERR_NOT_FINISHED.
+esp_err_t lps25hb_read_hpa(double *pressure_hpa)
+{
+    uint8_t bytes[3];
+    int32_t raw;
+    const esp_err_t result = read_pressure_raw(&raw, bytes);
+    if (result == ESP_OK) {
+        *pressure_hpa = raw / 4096.0;
+    }
+    return result;
+}
+
+// Laboratorium wypisuje przeliczone ciśnienie oraz trzy bajty rejestru do porównania.
+esp_err_t pressure_lab_sample(void)
+{
+    uint8_t bytes[3];
+    int32_t raw;
+    const esp_err_t result = read_pressure_raw(&raw, bytes);
+    if (result == ESP_OK) {
+        ESP_LOGI(TAG, "Pressure %.2f hPa, bytes %02X %02X %02X",
+                 raw / 4096.0, bytes[0], bytes[1], bytes[2]);
+    }
+    return result == ESP_ERR_NOT_FINISHED ? ESP_OK : result;
 }

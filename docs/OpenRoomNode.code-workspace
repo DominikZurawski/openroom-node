@@ -9,6 +9,10 @@
             "path": "../firmware/thread"
         },
         {
+            "name": "matter (firmware)",
+            "path": "../firmware/matter"
+        },
+        {
             "name": "OpenRoomNode (repozytorium)",
             "path": ".."
         }
@@ -16,7 +20,47 @@
     "settings": {},
     "tasks": {
         "version": "2.0.0",
+        "inputs": [
+            {
+                "id": "matterUartPort",
+                "type": "promptString",
+                "description": "Port UART płytki ESP32-C6 używanej do Matter na Ubuntu",
+                "default": "/dev/ttyUSB0"
+            }
+        ],
         "tasks": [
+            {
+                "label": "OpenRoom Matter: Build",
+                "type": "process",
+                "command": "bash",
+                "args": [
+                    "${workspaceFolder:OpenRoomNode (repozytorium)}/tools/matter/build.sh"
+                ],
+                "problemMatcher": [],
+                "group": "build"
+            },
+            {
+                "label": "OpenRoom Matter: Flash",
+                "type": "process",
+                "command": "bash",
+                "args": [
+                    "${workspaceFolder:OpenRoomNode (repozytorium)}/tools/matter/serial.sh",
+                    "flash",
+                    "${input:matterUartPort}"
+                ],
+                "problemMatcher": []
+            },
+            {
+                "label": "OpenRoom Matter: Monitor",
+                "type": "process",
+                "command": "bash",
+                "args": [
+                    "${workspaceFolder:OpenRoomNode (repozytorium)}/tools/matter/serial.sh",
+                    "monitor",
+                    "${input:matterUartPort}"
+                ],
+                "problemMatcher": []
+            },
             {
                 "label": "OpenRoom Wi-Fi: Build",
                 "type": "process",

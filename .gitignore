@@ -5,6 +5,7 @@
 *.log
 __pycache__/
 /firmware/esp-idf/managed_components/
+/firmware/matter/managed_components/
 
 # Lokalne konfiguracje i sekrety
 .env

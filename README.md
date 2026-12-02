@@ -1,127 +1,74 @@
 # OpenRoom Node
 
-OpenRoom Node is an embedded firmware portfolio project for the ESP32-C6. Its breadboard prototype combines sensor interfaces, FreeRTOS-based local control, Bluetooth Low Energy, and Wi-Fi control over MQTT with TLS. The firmware includes peripheral labs for RISC-V debugging.
+OpenRoom Node is an embedded systems portfolio project for the RISC-V ESP32-C6. A breadboard prototype connects sensors and local controls to BLE, MQTT over TLS, and Matter over Thread. The project keeps the control rules portable so that different firmware applications can reuse them.
 
-## Architecture
+## Firmware applications
 
-- `firmware/esp-idf` contains the ESP32-C6 application, hardware drivers, and selectable lab configurations.
-- `shared/controller` contains a portable C controller and host tests. The controller handles automatic and manual modes, temperature hysteresis, and the safe output state when a measurement is invalid.
+Each application has its own entry point, SDK configuration, and firmware image. Select the application to build and load onto the ESP32-C6.
 
-### Hardware and control paths
+| Application | What it demonstrates | Implementation |
+| --- | --- | --- |
+| [ESP-IDF labs and controller](firmware/esp-idf/README.md) | Peripheral interfaces, RISC-V debugging, FreeRTOS, custom BLE GATT, and Wi-Fi/MQTT over TLS | C, ESP-IDF |
+| [Thread lab](firmware/thread/README.md) | Joining a Thread network and diagnosing IPv6 connectivity through an OpenThread Border Router | C, ESP-IDF and OpenThread |
+| [Matter over Thread](firmware/matter/README.md) | Standard temperature, pressure, and light endpoints for Home Assistant | C++ adapter with a C controller and drivers, ESP-IDF and ESP-Matter |
 
-The default firmware runs the peripheral labs. The local, BLE, and Wi-Fi controller variants share the same control logic. Select one variant at build time.
+## Shared code and host tools
+
+- [`shared/controller`](shared/controller) provides the C rules for AUTO and MANUAL modes, temperature hysteresis, and safe output on sensor loss. Firmware links the library. It can also be compiled and tested on a laptop without the device SDK.
+- [`tools`](tools) contains programs run on the development host, including build scripts and MQTT/TLS utilities.
+
+## Stage 5 — Thread and IPv6 routing
+
+The Thread lab brings the ESP32-C6 onto the mesh and exposes an OpenThread console for inspecting roles, neighbors, and addresses. The Raspberry Pi routes IPv6 between the home LAN and Thread. Its USB radio handles IEEE 802.15.4 frames while OpenThread Border Router (OTBR) runs on the Pi's Yocto image.
 
 ```mermaid
 flowchart LR
-    subgraph board["ESP32-C6"]
-        labs["Peripheral labs<br/>GPIO, 1-Wire, I2C, ADC"]
-        tasks["FreeRTOS<br/>Sensor and button tasks"]
-        queue["Controller event queue"]
-        control["Controller task<br/>Shared C logic: AUTO, MANUAL, hysteresis"]
-        gatt["Custom GATT service<br/>BLE variant"]
-        mqtt["MQTT client<br/>Wi-Fi variant"]
-        tasks --> queue --> control
-        gatt -->|Commands and thresholds| queue
-        mqtt -->|Commands| queue
-        control -->|Snapshot and results| gatt
-        control -->|State and results| mqtt
+    Laptop["Ubuntu laptop<br/>IPv6 diagnostics"]
+    subgraph Gateway["Thread border router"]
+        Pi["Raspberry Pi<br/>Yocto and OTBR"]
+        Radio["SONOFF PMG24<br/>Radio co-processor"]
+        Pi <-->|"Spinel over USB serial"| Radio
     end
+    C6["ESP32-C6<br/>OpenThread CLI and native radio"]
 
-    dev["Laptop debugger and serial monitor"] -->|USB JTAG and UART| labs
-    pressure["LPS25HB pressure sensor"] -->|I2C| labs
-    temp["DS18B20 temperature sensor"] -->|1-Wire| tasks
-    button["Physical button"] --> tasks
-    control --> led["External LED"]
-    phone["Phone with BLE client"] <-->|GATT read, write, notify| gatt
-    broker["Mosquitto broker"] <-->|MQTT over TLS| mqtt
+    Laptop <-->|"IPv6 over the Wi-Fi LAN"| Pi
+    Radio <-->|"Thread over IEEE 802.15.4"| C6
 ```
 
-### Wi-Fi setup and reconnection
+An IPv6 ping from the laptop follows this route to the ESP32-C6. The same network path carries application traffic in the next stage.
 
-The Wi-Fi variant uses a dedicated BLE setup service. The local controller starts independently and continues running throughout setup and network outages.
+## Stage 6 — Matter over Thread
+
+The Android Companion app uses Bluetooth Low Energy (BLE) for initial discovery and secure setup. Home Assistant's Matter Server adds the device to its fabric, the trust domain for Matter operations. Once the device joins Thread, operational discovery and Matter traffic use IPv6 through OTBR.
 
 ```mermaid
-flowchart TD
-    boot["Start local controller and initialize networking"] --> saved{"Accepted settings in NVS?"}
-    saved -->|No| setup["Open BLE provisioning<br/>Espressif Security 2"]
-    saved -->|Yes| wifi["Connect to Wi-Fi and obtain an IP address"]
-    client["Setup client"] -->|Wi-Fi credentials and MQTT settings| setup
-    setup --> check["Validate MQTT settings and test Wi-Fi connection"]
-    check -->|Accepted| store["Keep settings in NVS and close BLE provisioning"]
-    store --> mqtt
-    wifi --> mqtt["Verify broker certificate and connect with TLS"]
-    mqtt --> online["Subscribe to commands and publish status and state"]
-    online -->|Wi-Fi lost| wifiRetry["Retry Wi-Fi with backoff"]
-    wifiRetry --> wifi
-    online -->|Broker connection lost| mqttRetry["Retry MQTT with backoff once Wi-Fi has an IP"]
-    mqttRetry --> mqtt
-    saved -->|Reconfiguration requested at boot| setup
-    saved -->|Confirmed factory reset at boot| reset["Clear Wi-Fi and MQTT settings"]
-    reset --> setup
+sequenceDiagram
+    actor User
+    participant Phone as Android Companion
+    participant HA as Home Assistant Matter Server
+    participant Pi as Raspberry Pi OTBR
+    participant Node as ESP32-C6 OpenRoom Matter
+
+    User->>Phone: Scan setup QR or enter code
+    Phone->>Node: Discover over BLE and establish setup session
+    Phone->>HA: Coordinate commissioning
+    Note over Phone,Node: Attestation, fabric credentials, and Thread network settings
+    Node->>Pi: Join Thread over IEEE 802.15.4
+    Note over HA,Node: Operational discovery and IPv6 traffic via the LAN and OTBR
+    HA->>Node: Establish secure operational session and complete commissioning
+    HA->>Node: Send On/Off commands and subscribe to attributes
+    Node-->>HA: Report temperature, pressure, and LED state
 ```
 
-## Hardware
+The DS18B20 supplies temperature for the shared controller. The LPS25HB reports absolute pressure independently. The external LED shows the controller output, and a local button can change the output and trigger a Matter report. This prototype uses development attestation credentials.
 
-These connections are for the ESP32-C6-DevKitC-1 and share a common ground.
+## Development
 
-| Component | Connections |
-| --- | --- |
-| LED | GPIO10 through a 470 Ω series resistor, cathode to GND |
-| Push button | GPIO11 to GND, with the internal pull-up enabled |
-| DS18B20 | DQ to GPIO18, VDD to 3V3, GND to GND. Add a 4.7 kΩ pull-up between DQ and 3V3. |
-| LPS25HB (Pololu 2867) | SDA to GPIO22, SCL to GPIO23, VIN to 3V3, GND to GND |
+Open the [VS Code workspace](docs/OpenRoomNode.code-workspace) to access the three firmware folders. Each application README lists its SDK and build commands.
 
-## Build and run
-
-Activate ESP-IDF **v5.5.6**, then run these commands from the repository root.
+To run the portable controller tests from the repository root with a host C compiler:
 
 ```sh
-cd firmware/esp-idf
-idf.py set-target esp32c6
-idf.py build
-```
-
-Connect the board through its UART port. Substitute your serial port for `PORT` when uploading the firmware and opening its serial monitor.
-
-```sh
-idf.py -p PORT flash monitor
-```
-
-The default build runs the peripheral labs. GPIO, DS18B20, and LPS25HB operation were verified on the board. The photoresistor ADC hardware test is pending.
-
-To run the local controller, enable **OpenRoom Node → Start local controller** in the ESP-IDF SDK Configuration Editor or `idf.py menuconfig`. Set **RTOS experiment** to `0` and rebuild. Automatic and manual control, temperature hysteresis, and safe shutdown after sensor loss were verified on the board.
-
-### BLE controller
-
-From `firmware/esp-idf`, build the BLE variant in a separate directory and flash it over UART. Replace `PORT` with the board's serial port.
-
-```sh
-idf.py -B build-ble "-DSDKCONFIG=sdkconfig.ble.local" "-DSDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.ble" "-DIDF_TARGET=esp32c6" build
-idf.py -B build-ble -p PORT flash monitor
-```
-
-The ESP32-C6 advertises as **OpenRoom Node**. The custom GATT service at `612b6500-4e0a-43bb-923a-adc378e2c6c4` exposes temperature and controller state through Read and Notify, thresholds through Read and Write Request, and control commands through Write Request. nRF Connect for Mobile was used to verify discovery, control, notifications, and reconnection after a board restart.
-
-Writes require an encrypted link. The prototype uses LE Secure Connections Just Works with bonding. Just Works provides no protection against an active man-in-the-middle during initial pairing.
-
-### Wi-Fi and MQTT controller
-
-The Wi-Fi variant uses Espressif Unified Provisioning Security 2 over BLE to configure Wi-Fi and MQTT. The device verifies the broker's TLS certificate, including its identity and validity dates. Local temperature control and the physical button work independently of Wi-Fi and the broker. The provisioning identity, broker credentials, and generated TLS files are local to the lab.
-
-Build from `firmware/esp-idf` using the separate Wi-Fi configuration. Replace `PORT` with the board's serial port.
-
-```sh
-idf.py -B build-wifi "-DSDKCONFIG=sdkconfig.wifi.local" "-DSDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.wifi" "-DIDF_TARGET=esp32c6" build
-idf.py -B build-wifi -p PORT flash monitor
-```
-
-With a local TLS broker configured, subscribe to `lab/openroom/state`, `lab/openroom/status`, and `lab/openroom/result`. Publish `01 ON` on `lab/openroom/cmd` when a valid temperature measurement is available. The controller reports `applied` with the same request ID and the next state reflects the LED output. Disconnect the broker and use the local button, then restart the broker to observe reconnection, status publication, and resumed remote control.
-
-## Host tests
-
-From the repository root, use a host C compiler such as GCC to build and run the controller tests.
-
-```sh
-cc -std=c11 -Wall -Wextra -Ishared/controller shared/controller/controller.c shared/controller/tests/test_controller.c -lm -o controller-tests
-./controller-tests
+cc -std=c11 -Wall -Wextra -Ishared/controller shared/controller/controller.c shared/controller/tests/test_controller.c -lm -o /tmp/openroom-controller-tests
+/tmp/openroom-controller-tests
 ```

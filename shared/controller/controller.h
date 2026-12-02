@@ -31,6 +31,10 @@ typedef struct {
     uint64_t sample_at_us;
 } controller_t;
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 // All timestamps share a monotonic clock. The caller serializes events.
 void controller_init(controller_t *controller);
 bool controller_configure(controller_t *controller, controller_config_t config, uint64_t now_us);
@@ -39,3 +43,7 @@ void controller_fault(controller_t *controller);
 bool controller_sample(controller_t *controller, double temperature_c,
                        uint64_t measured_at_us, uint64_t now_us);
 bool controller_command(controller_t *controller, controller_command_t command, uint64_t now_us);
+
+#ifdef __cplusplus
+}
+#endif

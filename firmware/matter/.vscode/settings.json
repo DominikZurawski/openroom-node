@@ -1,0 +1,9 @@
+{
+    "idf.currentSetup": "/home/dominik/.espressif/v5.5.6/esp-idf",
+    "idf.buildPath": "build-c6-thread",
+    "idf.customExtraVars": {
+        "ESP_MATTER_PATH": "${env:HOME}/esp-sdks/esp-matter-v1.6"
+    },
+    "idf.port": "/dev/ttyUSB0",
+    "idf.flashType": "UART"
+}

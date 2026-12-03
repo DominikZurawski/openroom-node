@@ -1,0 +1,32 @@
+dependencies:
+  espressif/esp-zigbee-lib:
+    component_hash: a77267ebb510b80f568d96ec8d00082dd7a0937c3dd5b094555071d7ce8f51c5
+    dependencies:
+    - name: idf
+      require: private
+      version: '>=5.0'
+    source:
+      registry_url: https://components.espressif.com/
+      type: service
+    version: 2.1.0
+  espressif/onewire_bus:
+    component_hash: dcce4fb1c2fc43c3d02de1cc9abdf062127468a785578723696de3817c526f99
+    dependencies:
+    - name: idf
+      require: private
+      version: '>=5.0'
+    source:
+      registry_url: https://components.espressif.com/
+      type: service
+    version: 1.1.2
+  idf:
+    source:
+      type: idf
+    version: 5.5.6
+direct_dependencies:
+- espressif/esp-zigbee-lib
+- espressif/onewire_bus
+- idf
+manifest_hash: d2e7ba1b70b9496953469cab408aa94b0e60d4d231cde6ea850dce003f39616d
+target: esp32c6
+version: 2.0.0

@@ -13,6 +13,10 @@
             "path": "../firmware/matter"
         },
         {
+            "name": "zigbee (firmware)",
+            "path": "../firmware/zigbee"
+        },
+        {
             "name": "OpenRoomNode (repozytorium)",
             "path": ".."
         }
@@ -22,6 +26,12 @@
         "version": "2.0.0",
         "inputs": [
             {
+                "id": "zigbeeUartPort",
+                "type": "promptString",
+                "description": "Port UART płytki ESP32-C6 dla Zigbee na Ubuntu",
+                "default": "/dev/ttyUSB0"
+            },
+            {
                 "id": "matterUartPort",
                 "type": "promptString",
                 "description": "Port UART płytki ESP32-C6 używanej do Matter na Ubuntu",
@@ -29,6 +39,50 @@
             }
         ],
         "tasks": [
+            {
+                "label": "OpenRoom Zigbee: Build",
+                "type": "process",
+                "command": "/bin/bash",
+                "args": [
+                    "-c",
+                    "source \"$HOME/.espressif/tools/activate_idf_v5.5.6.sh\" && exec \"$IDF_PYTHON_ENV_PATH/bin/python\" \"$IDF_PATH/tools/idf.py\" build"
+                ],
+                "options": {
+                    "cwd": "${workspaceFolder:zigbee (firmware)}"
+                },
+                "problemMatcher": [],
+                "group": "build"
+            },
+            {
+                "label": "OpenRoom Zigbee: Flash",
+                "type": "process",
+                "command": "/bin/bash",
+                "args": [
+                    "-c",
+                    "set -e; source \"$HOME/.espressif/tools/activate_idf_v5.5.6.sh\"; port=\"$1\"; test -s build/flash_args; cd build; exec \"$IDF_PYTHON_ENV_PATH/bin/python\" -m esptool --chip esp32c6 --port \"$port\" write_flash @flash_args",
+                    "openroom-zigbee",
+                    "${input:zigbeeUartPort}"
+                ],
+                "options": {
+                    "cwd": "${workspaceFolder:zigbee (firmware)}"
+                },
+                "problemMatcher": []
+            },
+            {
+                "label": "OpenRoom Zigbee: Monitor",
+                "type": "process",
+                "command": "/bin/bash",
+                "args": [
+                    "-c",
+                    "set -e; source \"$HOME/.espressif/tools/activate_idf_v5.5.6.sh\"; port=\"$1\"; test -s build/openroom_zigbee.elf; exec \"$IDF_PYTHON_ENV_PATH/bin/python\" -m esp_idf_monitor --target esp32c6 --port \"$port\" --baud 115200 build/openroom_zigbee.elf",
+                    "openroom-zigbee",
+                    "${input:zigbeeUartPort}"
+                ],
+                "options": {
+                    "cwd": "${workspaceFolder:zigbee (firmware)}"
+                },
+                "problemMatcher": []
+            },
             {
                 "label": "OpenRoom Matter: Build",
                 "type": "process",

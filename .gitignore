@@ -6,6 +6,7 @@
 __pycache__/
 /firmware/esp-idf/managed_components/
 /firmware/matter/managed_components/
+/firmware/zigbee/managed_components/
 
 # Lokalne konfiguracje i sekrety
 .env

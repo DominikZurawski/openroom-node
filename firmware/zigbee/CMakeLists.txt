@@ -1,0 +1,7 @@
+cmake_minimum_required(VERSION 3.16)
+
+set(IDF_TARGET esp32c6)
+list(APPEND EXTRA_COMPONENT_DIRS "${CMAKE_CURRENT_LIST_DIR}/../../shared/controller")
+include($ENV{IDF_PATH}/tools/cmake/project.cmake)
+idf_build_set_property(MINIMAL_BUILD ON)
+project(openroom_zigbee)

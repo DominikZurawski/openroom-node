@@ -1,0 +1,6 @@
+# Aplikacja i stan Zigbee korzystają z górnej połowy potwierdzonego flash 8 MiB.
+# Name,  Type, SubType, Offset,   Size,   Flags
+factory, app,  factory, 0x400000, 2M,
+nvs,     data, nvs,     0x600000, 0x6000,
+phy_init,data, phy,     0x606000, 0x1000,
+zb_fct,  data, fat,     0x607000, 0x1000,

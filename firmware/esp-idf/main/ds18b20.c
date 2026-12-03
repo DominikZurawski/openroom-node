@@ -65,15 +65,24 @@ static esp_err_t send_sensor_command(uint8_t command)
     return onewire_bus_write_bytes(bus, frame, sizeof(frame));
 }
 
+/* Potwierdza przejście DS18B20 z zajętego (0) do gotowego (1).
+ * Podciągnięta, odłączona linia też daje 1, więc sam stan wysoki
+ * nie potwierdza wykonania świeżej konwersji. */
 static esp_err_t wait_for_conversion(int64_t start)
 {
+    bool seen_busy = false;
     while (esp_timer_get_time() - start < CONVERSION_TIMEOUT_US) {
-        vTaskDelay(1);
         uint8_t ready;
         ESP_RETURN_ON_ERROR(onewire_bus_read_bit(bus, &ready), TAG, "poll conversion");
-        if (ready && !debug_force_timeout) {
+        if (!ready) {
+            seen_busy = true;
+        } else if (seen_busy && !debug_force_timeout) {
             return ESP_OK;
         }
+        vTaskDelay(1);
+    }
+    if (!seen_busy) {
+        ESP_LOGW(TAG, "No busy response after Convert T");
     }
     return ESP_ERR_TIMEOUT;
 }

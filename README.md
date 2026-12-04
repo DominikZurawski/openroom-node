@@ -39,7 +39,7 @@ The Thread CLI is a connectivity lab. It runs independently of the controller.
 - [`shared/controller`](shared/controller) provides the C rules for AUTO and MANUAL modes, temperature hysteresis, and safe output on sensor loss. Firmware links the library. It can also be compiled and tested on a laptop without the device SDK.
 - [`tools`](tools) contains programs run on the development host, including build scripts and MQTT/TLS utilities.
 
-## Stage 5 — Thread and IPv6 routing
+## Thread and IPv6 routing
 
 The Thread lab brings the ESP32-C6 onto the mesh and exposes an OpenThread console for inspecting roles, neighbors, and addresses. The Raspberry Pi routes IPv6 between the home LAN and Thread. Its USB radio handles IEEE 802.15.4 frames while OpenThread Border Router (OTBR) runs on the Pi's Yocto image.
 
@@ -59,7 +59,7 @@ flowchart LR
 
 An IPv6 ping from the laptop follows this route to the ESP32-C6. The same network path carries application traffic in the next stage.
 
-## Stage 6 — Matter over Thread
+## Matter over Thread
 
 The Android Companion app uses Bluetooth Low Energy (BLE) for initial discovery and secure setup. Home Assistant's Matter Server adds the device to its fabric, the trust domain for Matter operations. Once the device joins Thread, operational discovery and Matter traffic use IPv6 through OTBR.
 
@@ -84,13 +84,32 @@ sequenceDiagram
 
 The DS18B20 supplies temperature for the shared controller. The LPS25HB reports absolute pressure independently. The external LED shows the controller output, and a local button can change the output and trigger a Matter report. This prototype uses development attestation credentials.
 
+## Zigbee and Home Assistant
+
+```mermaid
+flowchart TB
+    Node["ESP32-C6<br/>LED, temperature and pressure"]
+    Radio["SONOFF PMG24<br/>Zigbee coordinator"]
+    Z2M["Raspberry Pi<br/>Zigbee2MQTT and OpenRoom converter"]
+    Broker["Mosquitto MQTT broker"]
+    HA["Home Assistant<br/>MQTT discovery, state and controls"]
+    Node <-->|"Zigbee commands and attribute reports"| Radio
+    Radio <-->|"Ember protocol over USB serial"| Z2M
+    Z2M <-->|"MQTT topics"| Broker
+    Broker <-->|"MQTT topics"| HA
+```
+
+Zigbee2MQTT maps the device's Zigbee attributes to MQTT messages and publishes
+the discovery configuration for Home Assistant. The OpenRoom converter defines
+the supported endpoints and configures reporting.
+
 ## Development
 
 See the [build and test setup](docs/reproduce.md) and
 [prototype connections](hardware/connections.md). The
 [VS Code workspace](docs/OpenRoomNode.code-workspace) groups the firmware
 applications. The [verification matrix](docs/verification.md) records
-the hardware evidence, pending regression, and known limitations.
+the hardware evidence, CI results, and remaining gaps.
 
 To run the portable controller tests from the repository root with a host C compiler:
 
@@ -98,3 +117,17 @@ To run the portable controller tests from the repository root with a host C comp
 cc -std=c11 -Wall -Wextra -Ishared/controller shared/controller/controller.c shared/controller/tests/test_controller.c -lm -o /tmp/openroom-controller-tests
 /tmp/openroom-controller-tests
 ```
+
+## Known limitations
+
+- Each firmware variant is flashed separately. The lab uses one PMG24 adapter
+  for Thread or Zigbee, with different adapter firmware for each.
+- The standalone Thread CLI requires manual start after reboot.
+- Matter uses development attestation credentials. The photoresistor ADC
+  input has not been validated on hardware.
+
+## License
+
+OpenRoom Node's own code and documentation are available under the
+[MIT License](LICENSE). Third-party SDKs, tools, and dependencies retain
+their upstream licenses.

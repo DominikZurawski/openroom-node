@@ -63,13 +63,19 @@ jobs:
       - name: Prepare pinned ESP-Matter checkout
         run: |
           apt-get update
-          apt-get install -y --no-install-recommends git python3-venv pkg-config libglib2.0-dev libssl-dev libdbus-1-dev
+          apt-get install -y --no-install-recommends git python3-venv python3-dev pkg-config libffi-dev libglib2.0-dev libssl-dev libdbus-1-dev
           source /opt/esp/idf/export.sh
           git clone --no-checkout https://github.com/espressif/esp-matter.git "$RUNNER_TEMP/esp-matter"
           cd "$RUNNER_TEMP/esp-matter"
           git checkout --detach 71d5d9b787f71e9c3795bcadd19dd0a506b51b2c
           git submodule update --init --depth 1
           (cd connectedhomeip/connectedhomeip && ./scripts/checkout_submodules.py --platform esp32 linux --shallow)
+          # cffi 1.15.0 z przypiętego CHIP nie obsługuje Pythona 3.12 z obrazu Ubuntu 24.04.
+          python3 --version
+          for file in connectedhomeip/connectedhomeip/scripts/setup/{constraints,requirements.all}.txt; do
+            grep -q '^cffi==1\.15\.0' "$file"
+            sed -i 's/^cffi==1\.15\.0/cffi==1.17.1/' "$file"
+          done
           ./install.sh --no-host-tool
       - name: Build Matter over Thread
         env:

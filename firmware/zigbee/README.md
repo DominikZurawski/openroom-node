@@ -34,3 +34,20 @@ measurement results and sensor faults.
 
 The Zigbee2MQTT definition in `tools/zigbee/openroom-zb.mjs` configures binding
 and reporting when Zigbee2MQTT provisions a matching device.
+
+## Zigbee device model
+
+One Zigbee node advertises three application endpoints under Home Automation
+profile `0x0104`. The table lists the functional server cluster on each
+endpoint.
+
+| Endpoint | Device type | Server cluster | Example attribute |
+| --- | --- | --- | --- |
+| 1 | On/Off Light (`0x0100`) | On/Off (`0x0006`) | `OnOff = 1` for LED on |
+| 2 | Temperature Sensor (`0x0302`) | Temperature Measurement (`0x0402`) | `MeasuredValue = 2262` for 22.62 °C |
+| 3 | Pressure Sensor (`0x0305`) | Pressure Measurement (`0x0403`) | `MeasuredValue = 1027` for 1027 hPa |
+
+The Basic cluster on endpoint 1 publishes manufacturer `OpenRoom` and
+model identifier `OpenRoom-ZB`. The converter matches those two strings.
+Zigbee2MQTT discovers the endpoint descriptors during interview and uses
+the converter to configure reporting and announce entities to Home Assistant.

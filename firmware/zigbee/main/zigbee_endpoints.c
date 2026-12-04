@@ -99,7 +99,24 @@ static void add_pressure_endpoint(ezb_af_device_desc_t device)
     ESP_ERROR_CHECK(ezb_af_device_add_endpoint_desc(device, endpoint));
 }
 
-/* Rejestruje standardowe endpointy światła, temperatury i ciśnienia. */
+/**
+ * @brief Rejestruje model OpenRoom-ZB w profilu Home Automation (0x0104).
+ *
+ * Koordynator widzi jeden węzeł i trzy logiczne endpointy:
+ * - 1, On/Off Light (0x0100), genOnOff (0x0006): atrybut OnOff steruje
+ *   wyjściem LED przez wspólny kontroler. Klaster Basic zawiera producenta
+ *   OpenRoom i identyfikator modelu OpenRoom-ZB używany przez Zigbee2MQTT.
+ * - 2, Temperature Sensor (0x0302), msTemperatureMeasurement (0x0402):
+ *   MeasuredValue = 2262 oznacza 22,62°C.
+ * - 3, Pressure Sensor (0x0305), msPressureMeasurement (0x0403):
+ *   MeasuredValue = 1027 oznacza 1027 hPa.
+ *
+ * Dla obu pomiarów 0x8000 oznacza niedostępną wartość. Własne numery
+ * endpointów wskazują funkcje węzła i nie odpowiadają numerom GPIO.
+ * Wywołać po inicjalizacji stosu, przed jego startem. Rejestracja udostępnia
+ * model do interview. Binding i interwały raportów konfiguruje odbiorca,
+ * a encje HA ogłasza konwerter Zigbee2MQTT.
+ */
 void zigbee_endpoints_register(void)
 {
     ezb_af_device_desc_t device = ezb_af_create_device_desc();

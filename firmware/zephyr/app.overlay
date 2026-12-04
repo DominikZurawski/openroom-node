@@ -1,0 +1,48 @@
+#include <zephyr/dt-bindings/gpio/gpio.h>
+
+/ {
+    openroom_leds {
+        compatible = "gpio-leds";
+
+        openroom_led: status_led {
+            gpios = <&gpio0 10 GPIO_ACTIVE_HIGH>;
+        };
+    };
+
+    openroom_buttons {
+        compatible = "gpio-keys";
+
+        openroom_button: control_button {
+            gpios = <&gpio0 11 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>;
+        };
+    };
+
+    openroom_w1: one-wire {
+        compatible = "zephyr,w1-gpio";
+        gpios = <&gpio0 18 (GPIO_ACTIVE_HIGH | GPIO_OPEN_DRAIN)>;
+        status = "okay";
+
+        openroom_temperature: temperature {
+            compatible = "maxim,ds18b20";
+            resolution = <12>;
+            status = "okay";
+        };
+    };
+};
+
+/ {
+    chosen {
+        zephyr,settings-partition = &openroom_settings;
+    };
+};
+
+&flash0 {
+    partitions {
+        /* Rezerwuje osobne miejsce na bondy powyżej NVS i danych Zigbee. */
+        openroom_settings: partition@610000 {
+            compatible = "zephyr,mapped-partition";
+            label = "openroom-settings";
+            reg = <0x610000 0x10000>;
+        };
+    };
+};

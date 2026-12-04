@@ -1,0 +1,10 @@
+mainmenu "OpenRoom Node"
+
+config OPENROOM_BLE_SECURITY_ON_CONNECT
+	bool "Request BLE encryption on connection for diagnostics"
+	depends on BT_SMP
+	help
+	  Request encryption before any GATT write so the security exchange
+	  can be tested independently of the phone's write dialog.
+
+source "Kconfig.zephyr"

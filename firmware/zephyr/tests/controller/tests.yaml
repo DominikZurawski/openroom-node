@@ -1,0 +1,8 @@
+tests:
+  openroom.controller:
+    harness: ztest
+    platform_allow:
+      - native_sim/native/64
+    tags:
+      - openroom
+      - controller

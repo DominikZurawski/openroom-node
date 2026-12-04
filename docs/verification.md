@@ -1,6 +1,6 @@
 # Verification and release limits
 
-**Baseline:** stage results through `v0.8`. Stage 9 repeated the Matter, Zephyr, ESP-IDF BLE, and local controller tests. The project owner accepted the earlier hardware trials for the remaining variants. The first GitHub Actions run passed the host tests and all firmware builds except Matter. The Matter retry is pending.
+**Baseline:** stage results through `v0.8`. Stage 9 repeated the Matter, Zephyr, ESP-IDF BLE, and local controller tests. The project owner accepted the earlier hardware trials for the remaining variants. The first GitHub Actions run passed the host tests and all firmware builds except Matter. The user confirmed that all jobs passed on a subsequent run after the Matter host dependency fix.
 
 | Variant | Hardware evidence from the stages | Stage 9 disposition |
 | --- | --- | --- |
@@ -19,7 +19,7 @@
 | --- | --- | --- |
 | Portable C controller | Five groups passed with host GCC, including a rerun during the stage 9 review | Logic and state transitions with no board or RTOS |
 | Zephyr Ztest/Twister | Six cases passed on `native_sim/native/64` during stage 8 and again during the stage 9 review | Shared rules and Zephyr queue/runtime behavior with a simulated output |
-| Clean-checkout builds | ESP-IDF profiles, Thread, Zigbee, and Zephyr passed the first CI run. Matter stopped during host dependency setup while building cffi. The Matter job now pins cffi 1.17.1 in its SDK checkout and awaits a rerun. | Compilation and linkage |
+| Clean-checkout builds | ESP-IDF profiles, Thread, Zigbee, Matter, and Zephyr passed on the stage-9-ci branch after the Matter bootstrap fix, as confirmed by the user. | Compilation and linkage |
 
 ## Limitations
 

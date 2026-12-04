@@ -13,6 +13,17 @@ This application exposes temperature, absolute pressure, and an external LED as 
 
 The ESP-Matter adapter uses C++ to call the connectedhomeip data model and command APIs. The portable [controller](../../shared/controller), [DS18B20 driver](../esp-idf/main/ds18b20.c), and [LPS25HB driver](../esp-idf/main/lps25hb.c) remain in C. The controller applies temperature hysteresis in AUTO and turns the output off when temperature is invalid. The adapter reports the accepted output state to subscribers. Pressure is independent telemetry.
 
+## Source layout
+
+- `main.cpp` starts the panel, shared controller, NVS, and Matter over Thread.
+- `matter_model.cpp` defines the endpoints, handles Matter commands, and reports attributes.
+- `app_tasks.cpp` samples the sensors, debounces the button, and checks sample validity.
+- `board_io.cpp` owns the external LED and button GPIO. `panel.cpp` owns BOOT and the onboard RGB LED.
+
+Sensor reads run outside the CHIP stack lock. The tasks take that lock for
+controller updates and attribute reporting, which serializes those operations
+with the Matter command callbacks.
+
 ## Build on Ubuntu
 
 Install ESP-IDF **v5.5.6** and prepare [ESP-Matter at revision `71d5d9b`](https://github.com/espressif/esp-matter/tree/71d5d9b787f71e9c3795bcadd19dd0a506b51b2c), including its host tools. Open the [VS Code workspace](../../docs/OpenRoomNode.code-workspace) and run **Tasks: Run Task → OpenRoom Matter: Build**. For a terminal build, run this from the repository root.

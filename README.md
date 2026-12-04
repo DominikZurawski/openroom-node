@@ -1,6 +1,6 @@
 # OpenRoom Node
 
-OpenRoom Node is an embedded systems portfolio project for the RISC-V ESP32-C6. A breadboard prototype connects sensors and local controls to BLE, MQTT over TLS, and Matter over Thread. The project keeps the control rules portable so that different firmware applications can reuse them.
+OpenRoom Node is an embedded systems portfolio project for the RISC-V ESP32-C6. A breadboard prototype connects sensors and local controls to BLE, MQTT over TLS, Matter over Thread, and Zigbee. The project keeps the control rules portable so that different firmware applications can reuse them.
 
 ## Firmware applications
 
@@ -11,6 +11,28 @@ Each application has its own entry point, SDK configuration, and firmware image.
 | [ESP-IDF labs and controller](firmware/esp-idf/README.md) | Peripheral interfaces, RISC-V debugging, FreeRTOS, custom BLE GATT, and Wi-Fi/MQTT over TLS | C, ESP-IDF |
 | [Thread lab](firmware/thread/README.md) | Joining a Thread network and diagnosing IPv6 connectivity through an OpenThread Border Router | C, ESP-IDF and OpenThread |
 | [Matter over Thread](firmware/matter/README.md) | Standard temperature, pressure, and light endpoints for Home Assistant | C++ adapter with a C controller and drivers, ESP-IDF and ESP-Matter |
+| [Zigbee](firmware/zigbee/README.md) | LED, temperature, and pressure in Home Assistant through Zigbee2MQTT | C, ESP-IDF and Espressif Zigbee SDK |
+| [Zephyr](firmware/zephyr/README.md) | Portable controller, DS18B20, custom BLE service, and USB-JTAG debugging | C, Zephyr |
+
+## Architecture
+
+```mermaid
+flowchart TB
+    Inputs["Board I/O<br/>Button and supported sensors"]
+    Adapters["Firmware adapter<br/>GPIO, sampling, queue, and protocol handlers"]
+    Rules["Shared controller in C<br/>Mode, hysteresis, sample validity"]
+    LED["Physical LED"]
+    Client["Phone, MQTT client or Home Assistant"]
+    Inputs --> Adapters
+    Client <-->|"Selected firmware protocol"| Adapters
+    Adapters -->|"Events and commands"| Rules
+    Rules -->|"Output decision and state"| Adapters
+    Adapters --> LED
+```
+
+The controller has no SDK, RTOS, or network dependency. Each controller
+application owns its runtime and translates input into controller operations.
+The Thread CLI is a connectivity lab. It runs independently of the controller.
 
 ## Shared code and host tools
 
@@ -64,7 +86,11 @@ The DS18B20 supplies temperature for the shared controller. The LPS25HB reports 
 
 ## Development
 
-Open the [VS Code workspace](docs/OpenRoomNode.code-workspace) to access the three firmware folders. Each application README lists its SDK and build commands.
+See the [build and test setup](docs/reproduce.md) and
+[prototype connections](hardware/connections.md). The
+[VS Code workspace](docs/OpenRoomNode.code-workspace) groups the firmware
+applications. The [verification matrix](docs/verification.md) records
+the hardware evidence, pending regression, and known limitations.
 
 To run the portable controller tests from the repository root with a host C compiler:
 

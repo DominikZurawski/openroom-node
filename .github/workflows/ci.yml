@@ -1,0 +1,112 @@
+name: Firmware and host tests
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  controller:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Compile and run portable C tests
+        run: |
+          cc -std=c11 -Wall -Wextra -Werror -Ishared/controller \
+            shared/controller/controller.c shared/controller/tests/test_controller.c \
+            -lm -o "$RUNNER_TEMP/controller-tests"
+          "$RUNNER_TEMP/controller-tests"
+
+  esp-idf:
+    runs-on: ubuntu-24.04
+    container: espressif/idf:v5.5.6
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { profile: labs, app: esp-idf, defaults: sdkconfig.defaults }
+          - { profile: controller, app: esp-idf, defaults: sdkconfig.defaults }
+          - { profile: ble, app: esp-idf, defaults: 'sdkconfig.defaults;sdkconfig.ble' }
+          - { profile: wifi-mqtt, app: esp-idf, defaults: 'sdkconfig.defaults;sdkconfig.wifi' }
+          - { profile: thread, app: thread, defaults: sdkconfig.defaults }
+          - { profile: zigbee, app: zigbee, defaults: sdkconfig.defaults }
+    name: ESP-IDF / ${{ matrix.profile }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Build ESP32-C6 image
+        working-directory: firmware/${{ matrix.app }}
+        env:
+          PROFILE: ${{ matrix.profile }}
+          DEFAULTS: ${{ matrix.defaults }}
+        run: |
+          source /opt/esp/idf/export.sh
+          if [[ "$PROFILE" == controller ]]; then
+            printf '%s\n' CONFIG_OPENROOM_LOCAL_CONTROLLER=y > "$RUNNER_TEMP/controller.defaults"
+            DEFAULTS="$DEFAULTS;$RUNNER_TEMP/controller.defaults"
+          fi
+          idf.py -B "build-ci-$PROFILE" -D "SDKCONFIG_DEFAULTS=$DEFAULTS" -D IDF_TARGET=esp32c6 build
+
+  matter:
+    runs-on: ubuntu-24.04
+    container: espressif/idf:v5.5.6
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Prepare pinned ESP-Matter checkout
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends git python3-venv pkg-config libglib2.0-dev libssl-dev libdbus-1-dev
+          source /opt/esp/idf/export.sh
+          git clone --no-checkout https://github.com/espressif/esp-matter.git "$RUNNER_TEMP/esp-matter"
+          cd "$RUNNER_TEMP/esp-matter"
+          git checkout --detach 71d5d9b787f71e9c3795bcadd19dd0a506b51b2c
+          git submodule update --init --depth 1
+          (cd connectedhomeip/connectedhomeip && ./scripts/checkout_submodules.py --platform esp32 linux --shallow)
+          ./install.sh --no-host-tool
+      - name: Build Matter over Thread
+        env:
+          OPENROOM_IDF_ACTIVATE: /opt/esp/idf/export.sh
+        run: |
+          export ESP_MATTER_PATH="$RUNNER_TEMP/esp-matter"
+          bash tools/matter/build.sh
+
+  zephyr:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Prepare pinned Zephyr workspace
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ninja-build gperf device-tree-compiler gcc-multilib g++-multilib wget xz-utils
+          python3 -m venv "$RUNNER_TEMP/zephyr-venv"
+          source "$RUNNER_TEMP/zephyr-venv/bin/activate"
+          python -m pip install west==1.5.0
+          mkdir -p "$RUNNER_TEMP/zephyr-workspace/manifest"
+          cp firmware/zephyr/west.yml "$RUNNER_TEMP/zephyr-workspace/manifest/"
+          cd "$RUNNER_TEMP/zephyr-workspace"
+          west init -l manifest
+          west update
+          west packages pip --install
+          west blobs fetch hal_espressif
+          west zephyr-export
+          west sdk install --version 1.0.1 --gnu-toolchains riscv64-zephyr-elf
+      - name: Run Twister on native simulator
+        run: |
+          source "$RUNNER_TEMP/zephyr-venv/bin/activate"
+          cd "$RUNNER_TEMP/zephyr-workspace"
+          west twister -T "$GITHUB_WORKSPACE/firmware/zephyr/tests/controller" \
+            -p native_sim/native/64 --outdir "$RUNNER_TEMP/twister-out"
+      - name: Build Zephyr for ESP32-C6
+        run: |
+          source "$RUNNER_TEMP/zephyr-venv/bin/activate"
+          cd "$RUNNER_TEMP/zephyr-workspace"
+          west build -b esp32c6_devkitc/esp32c6/hpcore \
+            -d "$RUNNER_TEMP/zephyr-build" "$GITHUB_WORKSPACE/firmware/zephyr"
